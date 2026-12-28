@@ -211,5 +211,5 @@ The dry run counts the tags in your clone, so first delete any `vX.Y.Z` tag that
 
 ## What this pipeline does not do
 
-- **It releases from `main` and from `release/<major>.<minor>` only.** The one-off release `gateway-0.0.116` was made by hand; its tag is not a `vX.Y.Z` tag, so nothing here counts it ([Compatibility](../README.md#compatibility)).
+- **It releases from `main` and from `release/<major>.<minor>` only.** The one-off release `gateway-0.0.116` was made by hand; its tag is not a `vX.Y.Z` tag, so nothing here counts it ([Compatibility](upstream-readme.md#compatibility)).
 - **It does not rebuild images for a release.** The version is decided after the image exists, so the image's `org.opencontainers.image.version` label names the branch it was built from (`main`), not `X.Y.Z`.
