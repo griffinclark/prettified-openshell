@@ -1,0 +1,36 @@
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Go
+backend/bin/
+# BFF binary built by CI and by deploy/ci/e2e-stack.sh run
+/bin/
+backend/server
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Dev environment state (generated certs, runtime artifacts, env config)
+scripts/.pki/
+scripts/.state/
+scripts/.env.dev
+
+# Cypress
+frontend/cypress/videos/
+frontend/cypress/screenshots/
+
+# Env files are never committed
+.env
+.env.*
+.claude/worktrees/
+
+# Local agent guidance
+.agents/
+AGENTS.md
+
+# compat stack rendered config
+deploy/ci/.rendered/

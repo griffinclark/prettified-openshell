@@ -1,0 +1,5 @@
+{
+  "subject": "test-user-id",
+  "displayName": "Test User",
+  "roles": ["openshell-admin", "openshell-user"]
+}

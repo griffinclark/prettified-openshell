@@ -1,0 +1,30 @@
+# Gateway config template for the compat stack — schema VERSION 1.
+# For released gateways up to and including 0.0.116 (2026-08-28).
+# Gateways from 0.1.0 on require the version 2 schema — see
+# gateway.e2e.v2.toml.tmpl. The two are mutually exclusive.
+# Rendered to .rendered/gateway.toml by e2e-stack.sh, which substitutes the
+# placeholders below.
+[openshell]
+version = 1
+
+[openshell.gateway]
+bind_address        = "0.0.0.0:8080"
+health_bind_address = "0.0.0.0:8081"
+log_level           = "info"
+compute_drivers     = ["docker"]
+disable_tls         = true
+
+[openshell.gateway.auth]
+allow_unauthenticated_users = true
+
+[openshell.gateway.gateway_jwt]
+signing_key_path = "/var/lib/openshell/jwt/signing.pem"
+public_key_path  = "/var/lib/openshell/jwt/public.pem"
+kid_path         = "/var/lib/openshell/jwt/kid"
+
+[openshell.drivers.docker]
+default_image     = "${COMPAT_SANDBOX_IMAGE}"
+supervisor_image  = "${OPENSHELL_SUPERVISOR_IMAGE}"
+image_pull_policy = "IfNotPresent"
+sandbox_namespace = "openshell-e2e"
+grpc_endpoint     = "${OPENSHELL_GRPC_ENDPOINT}"

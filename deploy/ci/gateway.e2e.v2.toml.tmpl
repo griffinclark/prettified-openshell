@@ -1,0 +1,40 @@
+# Gateway config template for the compat stack — schema VERSION 2.
+# Required by gateways from 0.1.0 on. Released gateways up to 0.0.116 require
+# the version 1 schema (gateway.e2e.v1.toml.tmpl).
+#
+# Differences from v1:
+#   version            1 -> 2
+#   compute_drivers    ["docker"] -> compute_driver = "docker" (singular)
+#   image_pull_policy  "IfNotPresent" -> "if_not_present" (snake_case)
+#   sandbox_namespace  removed (no longer a recognized field)
+# Rendered to .rendered/gateway.toml by e2e-stack.sh, which substitutes the
+# placeholders below.
+[openshell]
+version = 2
+
+[openshell.gateway]
+bind_address        = "0.0.0.0:8080"
+health_bind_address = "0.0.0.0:8081"
+log_level           = "info"
+compute_driver      = "docker"
+disable_tls         = true
+
+[openshell.gateway.auth]
+allow_unauthenticated_users = true
+
+[openshell.gateway.gateway_jwt]
+signing_key_path = "/var/lib/openshell/jwt/signing.pem"
+public_key_path  = "/var/lib/openshell/jwt/public.pem"
+kid_path         = "/var/lib/openshell/jwt/kid"
+
+#
+# sandbox_runtime_image is the one a driver of the gateway's release would
+# pick by itself: the release's sandbox image, by tag. It is named because the
+# driver may be another release's (gateway-docker-driver.Dockerfile), and its
+# own default would be that release's runtime.
+[openshell.drivers.docker]
+default_image         = "${COMPAT_SANDBOX_IMAGE}"
+supervisor_image      = "${OPENSHELL_SUPERVISOR_IMAGE}"
+sandbox_runtime_image = "${OPENSHELL_SANDBOX_RUNTIME_IMAGE}"
+image_pull_policy     = "if_not_present"
+grpc_endpoint         = "${OPENSHELL_GRPC_ENDPOINT}"

@@ -1,0 +1,14 @@
+{
+  "authDisabled": true,
+  "adminRole": "openshell-admin",
+  "logoutUrl": "/oauth2/sign_out?rd=/oauth2/sign_in",
+  "features": {
+    "terminal": true,
+    "fileTransfer": true,
+    "settings": true,
+    "globalPolicy": true,
+    "credentialRefresh": true,
+    "services": true,
+    "draftPolicy": true
+  }
+}
