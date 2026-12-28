@@ -30,7 +30,6 @@ frontend/cypress/screenshots/
 
 # Local agent guidance
 .agents/
-AGENTS.md
 
 # compat stack rendered config
 deploy/ci/.rendered/

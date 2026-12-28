@@ -59,7 +59,8 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainers at **gkrumbac@redhat.com**.
+reported to the maintainer through the repository's
+[private reporting form](https://github.com/griffinclark/sandbox-console/security/advisories/new).
 
 All complaints will be reviewed and investigated promptly and fairly.
 

@@ -2,20 +2,20 @@
 
 ## Reporting a vulnerability
 
-If you discover a security vulnerability in OpenShell Dashboard, please report it responsibly. **Do not open a public GitHub issue.**
+If you discover a security vulnerability in Sandbox Console, please report it responsibly. **Do not open a public GitHub issue.**
 
-Email **gkrumbac@redhat.com** with:
+Use the [private reporting form](https://github.com/griffinclark/sandbox-console/security/advisories/new) and include:
 
 - Description of the vulnerability
 - Steps to reproduce
 - Potential impact
 - Suggested fix (if you have one)
 
-You should receive an acknowledgment within 48 hours. We will work with you to understand and address the issue before any public disclosure.
+The maintainer will work with you to understand and address the issue before any public disclosure.
 
 ## Scope
 
-This policy covers the OpenShell Dashboard codebase:
+This policy covers the Sandbox Console codebase:
 
 - **Go BFF** (`backend/`) — REST handlers, auth middleware, gRPC client
 - **React frontend** (`frontend/`) — UI components and API hooks
