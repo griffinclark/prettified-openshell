@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Builds the Mac app and puts it in your Applications folder:
-# ~/Applications/Better OpenShell.app, or in INSTALL_DIR. What mac/build.sh
-# takes (SIGN_IDENTITY, BUNDLE_ID, OUT) works here too.
+# Builds the Mac app and moves it to your Applications folder:
+# ~/Applications/Better OpenShell.app, or to INSTALL_DIR. What mac/build.sh
+# takes (SIGN_IDENTITY, BUNDLE_ID, OUT) works here too. An app with another
+# BUNDLE_ID needs an INSTALL_DIR of its own.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 bundle_id="${BUNDLE_ID:-io.github.griffinclark.better-openshell-ui}"
 name="Better OpenShell.app"
+folder="${INSTALL_DIR:-$HOME/Applications}"
+# The shell leaves this to us in `make mac-install INSTALL_DIR=~/Apps`.
+case "$folder" in
+  \~ | \~/*) folder="$HOME${folder#\~}" ;;
+esac
 
 # Its files must not change under a running app, and only you can say when its
 # shells may end.
@@ -18,12 +24,26 @@ stop_if_open() {
   fi
 }
 
+# The two would have the same name, and one would take the other's place, even
+# while that one is open.
+stop_if_another() {
+  local there
+  [ -e "$folder/$name" ] || return 0
+  there="$(plutil -extract CFBundleIdentifier raw "$folder/$name/Contents/Info.plist" 2>/dev/null || true)"
+  if [ "$there" != "$bundle_id" ]; then
+    echo "Another app is in $folder: ${there:-one without an ID}, not $bundle_id." >&2
+    echo "Name another folder with INSTALL_DIR." >&2
+    exit 1
+  fi
+}
+
 stop_if_open
+stop_if_another
 "$here/build.sh"
 built="$(cd "$here" && cd "${OUT:-build}" && pwd)/$name"
 
-mkdir -p "${INSTALL_DIR:-$HOME/Applications}"
-folder="$(cd "${INSTALL_DIR:-$HOME/Applications}" && pwd)"
+mkdir -p "$folder"
+folder="$(cd "$folder" && pwd)"
 installed="$folder/$name"
 
 # The old app stays until the new one is complete beside it, and comes back if
@@ -45,6 +65,8 @@ if [ -e "$installed" ]; then
   mv "$installed" "$staging/old.app"
 fi
 mv "$staging/$name" "$installed"
+# macOS would offer both, and the next build deletes this one.
+[ "$built" -ef "$installed" ] || rm -rf "$built"
 
 echo "Installed $installed"
 open "$installed"
