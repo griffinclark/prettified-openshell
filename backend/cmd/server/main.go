@@ -64,7 +64,7 @@ func main() {
 		defaultImage      = flag.String("default-sandbox-image", envOr("DEFAULT_SANDBOX_IMAGE", ""), "image the Create sandbox form offers as the default and sends; empty leaves the choice to the gateway, whose default no API names (env DEFAULT_SANDBOX_IMAGE)")
 		defaultImageAbout = flag.String("default-sandbox-image-description", envOr("DEFAULT_SANDBOX_IMAGE_DESCRIPTION", ""), "one line about what the default sandbox image holds, shown beside it (env DEFAULT_SANDBOX_IMAGE_DESCRIPTION)")
 		allowedHosts      = flag.String("allowed-hosts", envOr("ALLOWED_HOSTS", ""), "comma-separated host names, beside localhost, that a dashboard with sign-in off answers to (env ALLOWED_HOSTS)")
-		desktopMode       = flag.Bool("desktop", false, "run as the Mac app's own server: a free port on this machine, for the app's window only, until standard input closes")
+		desktopMode       = flag.Bool("desktop", false, "run as the Mac app's own server: on this machine, for the app's window only, until standard input closes")
 		gatewayName       = flag.String("gateway-name", envOr("OPENSHELL_GATEWAY", ""), "with -desktop: the openshell CLI's gateway to use instead of its active one (env OPENSHELL_GATEWAY)")
 		placeName         = flag.String("place", envOr("PLACE_NAME", ""), "what to call the place where agents run; the default is This Mac for a gateway on this machine, else its name (env PLACE_NAME)")
 	)
@@ -94,7 +94,7 @@ func main() {
 		if desk.gateway.CACert != "" {
 			*gatewayCACert, *gatewayClientCert, *gatewayClientKey = desk.gateway.CACert, desk.gateway.ClientCert, desk.gateway.ClientKey
 		}
-		*listenAddress, *port, *authDisabled = "127.0.0.1", "0", true
+		*listenAddress, *port, *authDisabled = "127.0.0.1", desktopPort, true
 		*tlsCert, *tlsKey = "", ""
 	}
 
@@ -157,7 +157,12 @@ func main() {
 	}
 
 	addr := net.JoinHostPort(*listenAddress, *port)
-	listener, err := net.Listen("tcp", addr)
+	var listener net.Listener
+	if desk != nil {
+		listener, err = listenLocal(*port)
+	} else {
+		listener, err = net.Listen("tcp", addr)
+	}
 	if err != nil {
 		exitOnError("cannot listen", err)
 	}

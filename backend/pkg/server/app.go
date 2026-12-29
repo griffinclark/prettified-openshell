@@ -343,7 +343,8 @@ func (app *App) Routes() http.Handler {
 // set before the handler runs, so a handler that sets its own Cache-Control
 // keeps it (the logs stream sends "no-cache, no-transform", which already
 // forbids reuse without revalidation and also keeps proxies from buffering
-// the stream). The static frontend is not under /api/v1 and is not affected.
+// the stream). The static frontend is not under /api/v1 and is not affected
+// (serveStatic).
 func noStore(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -370,6 +371,9 @@ func (app *App) serveStatic(w http.ResponseWriter, r *http.Request) {
 		http.FileServerFS(root.FS()).ServeHTTP(w, r)
 		return
 	}
+	// It names the scripts of its own build, so a browser that kept it has to
+	// ask whether it is still the one.
+	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFileFS(w, r, root.FS(), "index.html")
 }
 

@@ -16,7 +16,7 @@ import (
 // A cache between the browser and the BFF must never replay an API answer:
 // a list read again after a create came back without the new workspace
 // (issue #129). Every /api/v1 response says no-store, public or not, success
-// or error; the static frontend does not.
+// or error; the static frontend has rules of its own.
 func TestAPIResponsesAreNoStore(t *testing.T) {
 	static := t.TempDir()
 	if err := os.WriteFile(filepath.Join(static, "index.html"), []byte("<html></html>"), 0o600); err != nil {
@@ -49,15 +49,19 @@ func TestAPIResponsesAreNoStore(t *testing.T) {
 		})
 	}
 
-	for _, path := range []string{"/", "/app.js", "/workspaces/team-a"} {
+	// The page that names the scripts is asked for again each time, so that
+	// an updated server is not shown through the old one's page.
+	for path, want := range map[string]string{
+		"/": "no-cache", "/workspaces/team-a": "no-cache", "/app.js": "",
+	} {
 		t.Run("static "+path, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			router.ServeHTTP(recorder, newLocalRequest(http.MethodGet, path, nil))
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("GET %s = %d, want 200", path, recorder.Code)
 			}
-			if got := recorder.Header().Get("Cache-Control"); got != "" {
-				t.Errorf("GET %s: Cache-Control = %q, want none", path, got)
+			if got := recorder.Header().Get("Cache-Control"); got != want {
+				t.Errorf("GET %s: Cache-Control = %q, want %q", path, got, want)
 			}
 		})
 	}

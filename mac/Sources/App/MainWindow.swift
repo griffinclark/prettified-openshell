@@ -27,8 +27,9 @@ final class MainWindow: NSObject {
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         let configuration = WKWebViewConfiguration()
-        // The way in is a cookie that is good only while the server runs.
-        configuration.websiteDataStore = .nonPersistent()
+        // Kept between starts, for what the page remembers. The way in is not:
+        // its cookie ends with the app, and is good for one start of the server.
+        configuration.websiteDataStore = .default()
         web = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 

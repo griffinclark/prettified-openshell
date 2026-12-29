@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -14,6 +15,54 @@ import (
 	"testing"
 	"time"
 )
+
+// takenPort is a port of this machine and the listener that holds it.
+func takenPort(t *testing.T) (string, net.Listener) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	return portOf(t, listener), listener
+}
+
+func portOf(t *testing.T, listener net.Listener) string {
+	t.Helper()
+	host, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host != "127.0.0.1" {
+		t.Errorf("listens on %s, want this machine only", host)
+	}
+	return port
+}
+
+func TestListenLocal_UsesThePreferredPort(t *testing.T) {
+	want, holder := takenPort(t)
+	_ = holder.Close()
+	listener, err := listenLocal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	if got := portOf(t, listener); got != want {
+		t.Errorf("port = %s, want %s", got, want)
+	}
+}
+
+func TestListenLocal_FallsBackWhenThePortIsTaken(t *testing.T) {
+	taken, _ := takenPort(t)
+	listener, err := listenLocal(taken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	if got := portOf(t, listener); got == taken {
+		t.Errorf("port = %s, which another program holds", got)
+	}
+}
 
 // The server as the Mac app runs it: a process with a pipe at each end.
 func TestDesktopMode_EndToEnd(t *testing.T) {

@@ -17,9 +17,22 @@ import (
 	"github.com/ai-openshell/console/backend/pkg/server"
 )
 
-// desktopApp is the server as the Mac app starts it (ADR 0006): on a port of
-// the system's choosing on this machine only, for the app's window only, and
-// for as long as the app runs.
+// desktopPort is where the Mac app's server listens. What the window remembers
+// (its workspace, the height of the dock) belongs to an address, so the address
+// stays the same from one start to the next.
+const desktopPort = "17680"
+
+// listenLocal listens on the preferred port of this machine's loopback, or on a
+// free one if another program has it.
+func listenLocal(preferred string) (net.Listener, error) {
+	if listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", preferred)); err == nil {
+		return listener, nil
+	}
+	return net.Listen("tcp", "127.0.0.1:0")
+}
+
+// desktopApp is the server as the Mac app starts it (ADR 0006): on this machine
+// only, for the app's window only, and for as long as the app runs.
 type desktopApp struct {
 	session *desktop.Session
 	shell   *handlers.LocalShellHandler
