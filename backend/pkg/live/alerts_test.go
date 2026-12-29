@@ -164,10 +164,31 @@ func TestAlerter_StatusListsEveryRequestAtOnce(t *testing.T) {
 	drafted.Reason = ""
 	status := only[Status](a.Observe(start, snapshotOf(drafted)))
 	want := []Status{{Type: "status", Connected: true, Place: "This Mac", Waiting: 1, Items: []Item{{
-		Workspace: "default", Sandbox: "fix-login", RequestID: "r1", Title: "Codex Wants registry.npmjs.org", Detail: "sandbox fix-login",
+		Workspace: "default", Sandbox: "fix-login", RequestID: "r1", Title: "Codex Wants registry.npmjs.org", Detail: "This Mac, sandbox fix-login",
 	}}}}
 	if !reflect.DeepEqual(status, want) {
 		t.Errorf("status =\n%+v\nwant\n%+v", status, want)
+	}
+}
+
+func TestAlerter_StatusIsOldestFirstAndCountsRepeats(t *testing.T) {
+	undated := reasoned("r0", "evals", "Goose", "pypi.org")
+	newer := reasoned("r2", "fix-login", "Codex", "github.com")
+	newer.Asked = 2000
+	older := reasoned("r1", "docs", "OpenCode", "pypi.org")
+	older.Asked, older.Hits = 1000, 3
+
+	snapshot := snapshotOf(undated, newer, older)
+	status := only[Status](running("This Mac").Observe(start, snapshot))
+	items := status[len(status)-1].Items
+	if items[0].RequestID != "r1" || items[1].RequestID != "r2" || items[2].RequestID != "r0" {
+		t.Errorf("order = %+v, want r1, r2, r0", items)
+	}
+	if items[0].Detail != "This Mac, sandbox docs, 3 times" {
+		t.Errorf("detail = %q", items[0].Detail)
+	}
+	if snapshot.Requests[0].ID != "r0" {
+		t.Error("the snapshot itself was sorted, and the pages share it")
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 
 	openshell "github.com/ai-openshell/sdk-go/openshell/v1"
@@ -39,8 +40,11 @@ type Request struct {
 	Reason string `json:"reason,omitempty"`
 	// Caution is what the gateway found worth a closer look.
 	Caution string `json:"caution,omitempty"`
-	Port    uint32 `json:"port,omitempty"`
-	Hits    int32  `json:"hits,omitempty"`
+	// Asked is when it was first made, in Unix milliseconds, or 0 if the gateway
+	// does not say.
+	Asked int64  `json:"-"`
+	Port  uint32 `json:"port,omitempty"`
+	Hits  int32  `json:"hits,omitempty"`
 }
 
 // agentNames are the agents OpenShell has images for, and a few more, under
@@ -94,6 +98,7 @@ func newRequest(sandbox *openshell.Sandbox, chunk *openshell.PolicyChunk) Reques
 		Agent:     AgentName(sandbox),
 		Host:      clean(chunk.RuleName, maxName),
 		Caution:   clean(chunk.SecurityNotes, maxCaution),
+		Asked:     askedAt(chunk),
 		Hits:      chunk.HitCount,
 	}
 	if chunk.Binary != "" {
@@ -113,6 +118,15 @@ func newRequest(sandbox *openshell.Sandbox, chunk *openshell.PolicyChunk) Reques
 		}
 	}
 	return request
+}
+
+func askedAt(chunk *openshell.PolicyChunk) int64 {
+	for _, at := range []time.Time{chunk.FirstSeen, chunk.CreatedAt} {
+		if !at.IsZero() {
+			return at.UnixMilli()
+		}
+	}
+	return 0
 }
 
 // clean makes a text from inside a sandbox safe to put beside our own words:

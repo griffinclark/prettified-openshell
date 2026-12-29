@@ -3,6 +3,7 @@ package live
 import (
 	"strings"
 	"testing"
+	"time"
 
 	openshell "github.com/ai-openshell/sdk-go/openshell/v1"
 )
@@ -68,6 +69,25 @@ func TestNewRequest_Fields(t *testing.T) {
 	}
 	if got != want {
 		t.Errorf("newRequest =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestNewRequest_Asked(t *testing.T) {
+	first, created := time.UnixMilli(1000), time.UnixMilli(2000)
+	for _, tc := range []struct {
+		name  string
+		chunk openshell.PolicyChunk
+		want  int64
+	}{
+		{name: "first seen", chunk: openshell.PolicyChunk{FirstSeen: first, CreatedAt: created}, want: 1000},
+		{name: "only created", chunk: openshell.PolicyChunk{CreatedAt: created}, want: 2000},
+		{name: "neither", want: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := newRequest(sandboxNamed("s", nil), &tc.chunk).Asked; got != tc.want {
+				t.Errorf("Asked = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }
 

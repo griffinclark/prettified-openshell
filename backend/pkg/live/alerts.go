@@ -1,8 +1,10 @@
 package live
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -163,14 +165,31 @@ func (a *Alerter) statusOf(snapshot Snapshot) Status {
 			status.Error = "The requests of 1 sandbox could not be read."
 		}
 	}
-	for i := range snapshot.Requests {
-		request := &snapshot.Requests[i]
+	requests := oldestFirst(snapshot.Requests)
+	for i := range requests {
+		request := &requests[i]
+		detail := fmt.Sprintf("%s, sandbox %s", a.place, request.Sandbox)
+		if repeats := times(request.Hits); repeats != "" {
+			detail += "," + repeats
+		}
 		status.Items = append(status.Items, Item{
 			Workspace: request.Workspace, Sandbox: request.Sandbox, RequestID: request.ID,
-			Title: titleOf(request), Detail: "sandbox " + request.Sandbox,
+			Title: titleOf(request), Detail: detail,
 		})
 	}
 	return status
+}
+
+// oldestFirst is a sorted copy, with the requests of an unknown age last.
+func oldestFirst(requests []Request) []Request {
+	sorted := slices.Clone(requests)
+	slices.SortStableFunc(sorted, func(a, b Request) int {
+		if a.Asked == 0 || b.Asked == 0 {
+			return cmp.Compare(b.Asked, a.Asked)
+		}
+		return cmp.Compare(a.Asked, b.Asked)
+	})
+	return sorted
 }
 
 func (a *Alerter) forgetAnswered(requests []Request) {
