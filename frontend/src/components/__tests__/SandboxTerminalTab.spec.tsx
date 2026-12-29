@@ -132,6 +132,20 @@ describe('SandboxTerminalTab', () => {
     ]);
   });
 
+  it('explains its options beside their labels', () => {
+    renderTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Session options' }));
+    for (const label of [
+      'Command',
+      'Working directory',
+      'Environment variables',
+    ]) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('does not start a session while a variable has a value and no name', () => {
     renderTab();
     fireEvent.click(screen.getByRole('button', { name: 'Session options' }));

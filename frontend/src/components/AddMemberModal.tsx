@@ -21,6 +21,7 @@ import { useAddMember } from '../api/workspaces';
 import { useAlerts } from '../app/AlertContext';
 import { useI18n } from '../i18n';
 import type { WorkspaceRole } from '../types';
+import FieldHelp from './FieldHelp';
 
 type AddMemberModalProps = {
   workspace: string;
@@ -40,6 +41,7 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
   const { isPlatformAdmin } = useUserRole();
   const { t } = useI18n('workspaces');
   const { t: tCommon } = useI18n('common');
+  const { t: tFields } = useI18n('fields');
 
   // The gateway stores the subject as it is sent and matches it exactly, so
   // a space pasted along with it would make a member nobody can sign in as.
@@ -84,6 +86,11 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
         >
           <FormGroup
             label="Principal subject"
+            labelHelp={
+              <FieldHelp label="Principal subject">
+                {tFields('member.subject.help')}
+              </FieldHelp>
+            }
             isRequired
             fieldId="member-subject"
           >
@@ -105,7 +112,14 @@ const AddMemberModal: React.FC<AddMemberModalProps> = ({
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          <FormGroup label="Role" isRequired fieldId="member-role">
+          <FormGroup
+            label="Role"
+            labelHelp={
+              <FieldHelp label="Role">{tFields('member.role.help')}</FieldHelp>
+            }
+            isRequired
+            fieldId="member-role"
+          >
             <FormSelect
               id="member-role"
               data-testid="member-role-select"

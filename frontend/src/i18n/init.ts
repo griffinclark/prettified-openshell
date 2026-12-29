@@ -12,6 +12,7 @@ const NAMESPACES = [
   'gateway',
   'crossWorkspace',
   'sandboxes',
+  'fields',
 ] as const;
 
 export const defaultI18nOptions: InitOptions = {

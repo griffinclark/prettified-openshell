@@ -12,6 +12,7 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
+import { useI18n } from '../../i18n';
 import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import { generatedRuleName } from '../PolicyRuleEditor/utils';
@@ -59,6 +60,7 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
   onSubmit,
   onCancel,
 }) => {
+  const { t } = useI18n('fields');
   const initialEndpoint = initialRule?.endpoints?.[0];
   const [host, setHost] = useState(initialEndpoint?.host ?? '');
   // Every port the endpoint has, so that saving a rule for 80 and 443 keeps
@@ -123,7 +125,14 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
     <>
       <Grid hasGutter>
         <GridItem span={8}>
-          <FormGroup label="Host" isRequired fieldId="add-host-host">
+          <FormGroup
+            label="Host"
+            labelHelp={
+              <FieldHelp label="Host">{t('endpoint.host.help')}</FieldHelp>
+            }
+            isRequired
+            fieldId="add-host-host"
+          >
             <TextInput
               id="add-host-host"
               data-testid="add-host-host"
@@ -148,7 +157,14 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
           </FormGroup>
         </GridItem>
         <GridItem span={4}>
-          <FormGroup label="Ports" isRequired fieldId="add-host-port">
+          <FormGroup
+            label="Ports"
+            labelHelp={
+              <FieldHelp label="Ports">{t('endpoint.ports.help')}</FieldHelp>
+            }
+            isRequired
+            fieldId="add-host-port"
+          >
             <TextInput
               id="add-host-port"
               data-testid="add-host-port"
@@ -175,6 +191,9 @@ const HostRuleForm: React.FC<HostRuleFormProps> = ({
       </Grid>
       <FormGroup
         label="Access"
+        labelHelp={
+          <FieldHelp label="Access">{t('endpoint.hostAccessHelp')}</FieldHelp>
+        }
         role="radiogroup"
         fieldId="add-host-access"
         isStack

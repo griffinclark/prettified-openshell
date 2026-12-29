@@ -59,4 +59,13 @@ describe('HostRuleForm', () => {
     type('add-host-host', '*.example.com');
     expect(screen.getByTestId('add-host-submit')).toBeEnabled();
   });
+
+  it('explains its fields beside their labels', () => {
+    renderForm();
+    for (const label of ['Host', 'Ports', 'Access', 'Binaries']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
 });

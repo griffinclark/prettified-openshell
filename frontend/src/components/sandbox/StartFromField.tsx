@@ -20,6 +20,7 @@ import type {
   StartFrom,
 } from '../../hooks/useCreateSandboxForm';
 import { useI18n } from '../../i18n';
+import Field from '../Field';
 import FieldHelp from '../FieldHelp';
 import type { SandboxTemplate } from '../../types';
 
@@ -119,6 +120,7 @@ const TemplateFacts: React.FC<{ template: SandboxTemplate }> = ({
 // holds is its maintainer's to say). Under the field is what the choice is.
 const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
   const { t } = useI18n('sandboxes');
+  const { t: tFields } = useI18n('fields');
   const defaultImage = useDefaultSandboxImage();
   const templates = useTemplates(workspace);
   const [isOpen, setOpen] = useState(false);
@@ -275,30 +277,26 @@ const StartFromField: React.FC<StartFromFieldProps> = ({ workspace, form }) => {
         </FormHelperText>
       </FormGroup>
       {startFrom.kind === 'image' && (
-        <FormGroup
-          label={t('create.startFrom.image.fieldLabel')}
+        <Field
+          id="sandbox-image"
+          label={tFields('image.label')}
+          help={tFields('image.help')}
+          hint={
+            form.isResolved
+              ? tFields('image.resolved', { image: form.resolvedImage })
+              : t('create.startFrom.image.hint')
+          }
+          hintTestId="sandbox-image-help"
           isRequired
-          fieldId="sandbox-image"
         >
           <TextInput
             id="sandbox-image"
             data-testid="sandbox-image-input"
             value={form.image}
             onChange={(_event, value) => form.setImage(value)}
-            placeholder={t('create.startFrom.image.placeholder')}
+            placeholder={tFields('image.placeholder')}
           />
-          <FormHelperText>
-            <HelperText>
-              <HelperTextItem data-testid="sandbox-image-help">
-                {form.isResolved
-                  ? t('create.startFrom.image.resolved', {
-                      image: form.resolvedImage,
-                    })
-                  : t('create.startFrom.image.help')}
-              </HelperTextItem>
-            </HelperText>
-          </FormHelperText>
-        </FormGroup>
+        </Field>
       )}
     </>
   );

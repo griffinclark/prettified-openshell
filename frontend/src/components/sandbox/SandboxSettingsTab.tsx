@@ -14,8 +14,6 @@ import {
   DescriptionListGroup,
   DescriptionListTerm,
   Form,
-  FormGroup,
-  FormHelperText,
   HelperText,
   HelperTextItem,
   Label,
@@ -26,7 +24,6 @@ import {
   Spinner,
   Stack,
   StackItem,
-  TextInput,
   Toolbar,
   ToolbarContent,
   ToolbarItem,
@@ -43,14 +40,19 @@ import {
 import { useAlerts } from '../../app/AlertContext';
 import ConfirmDeleteModal from '../ConfirmDeleteModal';
 import RefreshErrorAlert, { isRefreshError } from '../RefreshErrorAlert';
+import NewSettingFields from '../NewSettingFields';
 import SettingValueField from '../SettingValueField';
+import {
+  KNOWN_SETTINGS,
+  NEW_SETTING,
+  startOf,
+} from '../../utils/gatewaySettings';
 import type {
   PolicySource,
   SandboxSettingEntry,
   SettingScope,
 } from '../../types';
 import {
-  emptySettingText,
   formatSettingValue,
   parseSettingValue,
   settingTypeOf,
@@ -105,9 +107,7 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
   const { addAlert, addSuccess } = useAlerts();
 
   const [isAddOpen, setAddOpen] = useState(false);
-  const [addKey, setAddKey] = useState('');
-  const [addType, setAddType] = useState<SettingType>('string');
-  const [addText, setAddText] = useState('');
+  const [draft, setDraft] = useState(NEW_SETTING);
 
   // As on the gateway's Settings page: a value is edited and sent in the type
   // the setting takes, which is the type of its current value. A setting
@@ -127,31 +127,28 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
     // Adding and editing share one mutation, so only one of them is open at a
     // time: a refusal of the add must not show under a row being edited.
     setEditKey(null);
-    setAddKey('');
-    setAddType('string');
-    setAddText('');
+    setDraft(NEW_SETTING);
     setSetting.reset();
     setAddOpen(true);
   };
 
-  const addValue = parseSettingValue(addType, addText);
+  const addValue = parseSettingValue(draft.type, draft.text);
   const editValue = parseSettingValue(editType, editText);
-  const addKeyIsGlobal = scopeOf(addKey.trim()) === 'GLOBAL';
+  const addKeyIsGlobal = scopeOf(draft.key.trim()) === 'GLOBAL';
 
   const startEdit = (entry: SandboxSettingEntry) => {
-    const known = settingTypeOf(entry.value);
-    const type = known ?? 'string';
+    const unset = startOf(entry.key);
+    const known = settingTypeOf(entry.value) ?? KNOWN_SETTINGS[entry.key]?.type;
+    const type = known ?? unset.type;
     setEditKey(entry.key);
     setEditType(type);
     setEditTypeKnown(known !== undefined);
-    setEditText(
-      entry.value === undefined ? emptySettingText(type) : String(entry.value),
-    );
+    setEditText(entry.value === undefined ? unset.text : String(entry.value));
     setSetting.reset();
   };
 
   const submitAdd = () => {
-    const key = addKey.trim();
+    const key = draft.key.trim();
     if (!key || addValue === undefined || addKeyIsGlobal) return;
     setSetting.mutate(
       { key, value: addValue },
@@ -356,6 +353,9 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
                             valueTestId={`edit-sandbox-value-${entry.key}`}
                             type={editType}
                             canChooseType={!isEditTypeKnown}
+                            allowedValues={
+                              KNOWN_SETTINGS[entry.key]?.allowedValues
+                            }
                             text={editText}
                             onChange={(type, text) => {
                               setEditType(type);
@@ -503,51 +503,17 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
               submitAdd();
             }}
           >
-            <FormGroup label="Key" isRequired fieldId="sandbox-setting-key">
-              <TextInput
-                id="sandbox-setting-key"
-                data-testid="new-sandbox-setting-key"
-                value={addKey}
-                onChange={(_e, val) => setAddKey(val)}
-                isRequired
-                validated={addKeyIsGlobal ? 'error' : 'default'}
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus
-              />
-              {addKeyIsGlobal && (
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem
-                      variant="error"
-                      data-testid="new-sandbox-setting-global"
-                    >
-                      {managedGlobally(addKey.trim())}
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              )}
-            </FormGroup>
-            <FormGroup label="Value" fieldId="sandbox-setting-value">
-              <SettingValueField
-                id="sandbox-setting-value"
-                valueTestId="new-sandbox-setting-value"
-                type={addType}
-                canChooseType
-                text={addText}
-                onChange={(type, text) => {
-                  setAddType(type);
-                  setAddText(text);
-                }}
-              />
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem>
-                    Applies to this sandbox only. The gateway rejects a value of
-                    the wrong type.
-                  </HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            </FormGroup>
+            <NewSettingFields
+              id="sandbox-setting"
+              testIdPrefix="new-sandbox-setting"
+              draft={draft}
+              onChange={setDraft}
+              keyError={
+                addKeyIsGlobal ? managedGlobally(draft.key.trim()) : undefined
+              }
+              keyErrorTestId="new-sandbox-setting-global"
+              valueHint="Applies to this sandbox only."
+            />
           </Form>
           {setSetting.isError && (
             <Alert
@@ -564,7 +530,7 @@ const SandboxSettingsTab: React.FC<SandboxSettingsTabProps> = ({
           <Button
             onClick={submitAdd}
             isDisabled={
-              !addKey.trim() ||
+              !draft.key.trim() ||
               addValue === undefined ||
               addKeyIsGlobal ||
               setSetting.isPending

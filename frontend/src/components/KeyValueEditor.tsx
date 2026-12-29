@@ -7,10 +7,7 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
-type KeyValueRow = {
-  key: string;
-  value: string;
-};
+import { pastedRows, type KeyValueRow } from '../utils/sandboxOptions';
 
 type KeyValueEditorProps = {
   rows: KeyValueRow[];
@@ -42,6 +39,15 @@ const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
     onChange(rows.filter((_, i) => i !== index));
   };
 
+  // Pairs pasted into a name fill as many rows as there are pairs.
+  const pasteRows = (index: number, event: React.ClipboardEvent) => {
+    const pasted = pastedRows(event.clipboardData.getData('text'));
+    if (pasted) {
+      event.preventDefault();
+      onChange([...rows.slice(0, index), ...pasted, ...rows.slice(index + 1)]);
+    }
+  };
+
   const addRow = () => {
     onChange([...rows, { key: '', value: '' }]);
   };
@@ -56,17 +62,18 @@ const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
           {rows.map((row, index) => (
             <StackItem key={index}>
               <Grid hasGutter>
-                <GridItem span={5}>
+                <GridItem span={12} sm={5}>
                   <TextInput
                     id={`${testIdPrefix}-key-${index}`}
                     data-testid={`${testIdPrefix}-key-${index}`}
                     value={row.key}
                     onChange={(_event, value) => updateRow(index, 'key', value)}
+                    onPaste={(event) => pasteRows(index, event)}
                     placeholder={keyPlaceholder}
                     aria-label={`${itemLabel} key`}
                   />
                 </GridItem>
-                <GridItem span={5}>
+                <GridItem span={8} sm={5}>
                   <TextInput
                     id={`${testIdPrefix}-value-${index}`}
                     data-testid={`${testIdPrefix}-value-${index}`}
@@ -78,10 +85,11 @@ const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
                     aria-label={`${itemLabel} value`}
                   />
                 </GridItem>
-                <GridItem span={2}>
+                <GridItem span={4} sm={2}>
                   <Button
                     variant="link"
                     onClick={() => removeRow(index)}
+                    aria-label={`Remove ${row.key.trim() || `${itemLabel} ${index + 1}`}`}
                     data-testid={`${testIdPrefix}-remove-${index}`}
                   >
                     Remove

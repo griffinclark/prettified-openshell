@@ -78,12 +78,39 @@ describe('useCreateSandboxForm — the policy file', () => {
 });
 
 describe('useCreateSandboxForm — resources', () => {
-  it('refuses a GPU count that is not a whole number', () => {
+  it.each([
+    ['setGpuCount', 'one'],
+    ['setGpuCount', '0'],
+    ['setCpu', 'fast'],
+    ['setMemory', '1.5Gi'],
+  ] as const)('marks Resources when %s is given %p', (set, value) => {
     const { result } = renderHook(() => useCreateSandboxForm());
-    act(() => result.current.setGpuCount('one'));
-    expect(result.current.gpuInvalid).toBe(true);
+    act(() => result.current[set](value));
     expect(result.current.hasResourcesError).toBe(true);
     expect(result.current.isValid).toBe(false);
+    // A template holds its own resources: what these hold is not sent.
+    act(() => result.current.setStartFrom({ kind: 'template', name: 'a' }));
+    expect(result.current.isValid).toBe(true);
+  });
+
+  it('marks Basics for a name the gateway would refuse', () => {
+    const { result } = renderHook(() => useCreateSandboxForm());
+    act(() => result.current.setName('My agent'));
+    expect(result.current.nameError).toMatch(/lowercase/);
+    expect(result.current.hasBasicsError).toBe(true);
+    expect(result.current.isValid).toBe(false);
+  });
+
+  it('refuses a variable and a label the gateway would refuse', () => {
+    const { result } = renderHook(() => useCreateSandboxForm());
+    act(() => result.current.setEnvRows([{ key: '1ST', value: 'x' }]));
+    expect(result.current.hasRunError).toBe(true);
+    act(() => {
+      result.current.setEnvRows([]);
+      result.current.setLabelRows([{ key: 'team', value: 'a b' }]);
+    });
+    expect(result.current.hasRunError).toBe(false);
+    expect(result.current.hasAdvancedError).toBe(true);
   });
 
   it('sends labels from their rows', () => {

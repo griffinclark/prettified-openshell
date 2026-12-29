@@ -98,6 +98,15 @@ describe('AddMemberModal', () => {
     );
   });
 
+  it('explains its fields beside their labels', () => {
+    renderModal();
+    for (const label of ['Principal subject', 'Role']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('does not suggest an email address as the subject', () => {
     renderModal();
 

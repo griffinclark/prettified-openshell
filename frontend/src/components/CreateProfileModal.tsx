@@ -5,7 +5,6 @@ import {
   Checkbox,
   Form,
   FormGroup,
-  FormHelperText,
   FormSelect,
   FormSelectOption,
   Grid,
@@ -21,12 +20,17 @@ import {
 } from '@patternfly/react-core';
 
 import { useImportProviderProfiles } from '../api/providers';
+import { useI18n } from '../i18n';
 import type {
   ImportProfileRequest,
   ProfileCredentialInput,
   ProfileNetworkEndpoint,
   ProviderProfileCategory,
 } from '../types';
+import { nameError } from '../utils/metadataRules';
+import { portError } from '../utils/quantities';
+import Field from './Field';
+import PortInput from './PortInput';
 
 type CreateProfileModalProps = {
   workspace: string;
@@ -145,6 +149,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const { t } = useI18n('fields');
   const [id, setId] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [description, setDescription] = useState('');
@@ -190,7 +195,10 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
 
   const diagnostics = importProfiles.data?.diagnostics ?? [];
   const hasCredentials = credentials.length > 0;
-  const hasHostProblem = endpoints.some((ep) => endpointHostProblem(ep.host));
+  const idProblem = nameError(id);
+  const hasEndpointProblem = endpoints.some(
+    (ep) => endpointHostProblem(ep.host) || portError(ep.port),
+  );
   const updateEndpoint = (index: number, change: Partial<EndpointRow>) =>
     setEndpoints((rows) =>
       rows.map((r, i) => (i === index ? { ...r, ...change } : r)),
@@ -211,28 +219,29 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
             submit();
           }}
         >
-          <FormGroup label="Profile ID" isRequired fieldId="profile-id">
+          <Field
+            id="profile-id"
+            label={t('profile.id.label')}
+            help={t('profile.id.help')}
+            hint={t('profile.id.hint')}
+            error={idProblem}
+            isRequired
+          >
             <TextInput
               id="profile-id"
               data-testid="profile-id-input"
               isRequired
               value={id}
               onChange={(_event, value) => setId(value)}
-              placeholder="e.g. my-custom-llm"
+              placeholder={t('profile.id.placeholder')}
+              validated={idProblem ? 'error' : 'default'}
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  Lowercase slug used as the provider type when creating
-                  providers
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup
-            label="Display name"
+          </Field>
+          <Field
+            id="profile-display-name"
+            label={t('profile.displayName.label')}
+            help={t('profile.displayName.help')}
             isRequired
-            fieldId="profile-display-name"
           >
             <TextInput
               id="profile-display-name"
@@ -240,18 +249,31 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
               isRequired
               value={displayName}
               onChange={(_event, value) => setDisplayName(value)}
+              placeholder={t('profile.displayName.placeholder')}
             />
-          </FormGroup>
-          <FormGroup label="Description" fieldId="profile-description">
+          </Field>
+          <Field
+            id="profile-description"
+            label={t('profile.description.label')}
+            hint={t('profile.description.hint')}
+          >
             <TextArea
               id="profile-description"
               data-testid="profile-description-input"
               value={description}
               onChange={(_event, value) => setDescription(value)}
               rows={2}
+              placeholder={t('profile.description.placeholder')}
             />
-          </FormGroup>
-          <FormGroup label="Category" isRequired fieldId="profile-category">
+          </Field>
+          <Field
+            id="profile-category"
+            label={t('profile.category.label')}
+            help={t('profile.category.help')}
+            hint={t(`profile.categories.${category}`)}
+            hintTestId="profile-category-help"
+            isRequired
+          >
             <FormSelect
               id="profile-category"
               data-testid="profile-category-select"
@@ -268,24 +290,27 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                 />
               ))}
             </FormSelect>
-          </FormGroup>
+          </Field>
           <FormGroup fieldId="profile-inference">
             <Checkbox
               id="profile-inference"
               data-testid="profile-inference-checkbox"
               label="Inference capable"
+              description={t('profile.inference')}
               isChecked={inferenceCapable}
               onChange={(_event, checked) => setInferenceCapable(checked)}
             />
           </FormGroup>
-          <FormGroup
-            label="Credentials"
-            fieldId="profile-credentials"
+          <Field
+            id="profile-credentials"
+            label={t('profile.credentials.label')}
+            help={t('profile.credentials.help')}
+            hint={t('profile.credentials.hint')}
             role="group"
           >
             {credentials.map((cred, index) => (
               <Grid hasGutter key={index} className="pf-v6-u-mb-sm">
-                <GridItem span={4}>
+                <GridItem span={12} sm={4}>
                   <TextInput
                     id={`cred-name-${index}`}
                     data-testid={`cred-name-${index}`}
@@ -301,7 +326,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                     aria-label="Credential name"
                   />
                 </GridItem>
-                <GridItem span={4}>
+                <GridItem span={12} sm={4}>
                   <TextInput
                     id={`cred-env-${index}`}
                     data-testid={`cred-env-${index}`}
@@ -317,7 +342,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                     aria-label="Environment variables"
                   />
                 </GridItem>
-                <GridItem span={2}>
+                <GridItem span={6} sm={2}>
                   <Checkbox
                     id={`cred-required-${index}`}
                     data-testid={`cred-required-${index}`}
@@ -332,7 +357,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                     }
                   />
                 </GridItem>
-                <GridItem span={2}>
+                <GridItem span={6} sm={2}>
                   <Button
                     variant="link"
                     onClick={() =>
@@ -360,17 +385,12 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
             >
               Add credential
             </Button>
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  Credential schema: what secrets providers of this type need
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup
-            label="Network endpoints"
-            fieldId="profile-endpoints"
+          </Field>
+          <Field
+            id="profile-endpoints"
+            label={t('profile.endpoints.label')}
+            help={t('profile.endpoints.help')}
+            hint={t('profile.endpoints.hint')}
             role="group"
           >
             {endpoints.map((ep, index) => {
@@ -381,7 +401,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                 !ep.allowUninspectedCredentials;
               return (
                 <Grid hasGutter key={index} className="pf-v6-u-mb-md">
-                  <GridItem span={5}>
+                  <GridItem span={12} sm={4}>
                     <TextInput
                       id={`endpoint-host-${index}`}
                       data-testid={`endpoint-host-${index}`}
@@ -394,20 +414,19 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                       aria-label="Endpoint host"
                     />
                   </GridItem>
-                  <GridItem span={2}>
-                    <TextInput
+                  <GridItem span={12} sm={3}>
+                    <PortInput
                       id={`endpoint-port-${index}`}
                       data-testid={`endpoint-port-${index}`}
-                      type="number"
-                      value={ep.port}
-                      onChange={(_event, value) =>
-                        updateEndpoint(index, { port: value })
-                      }
-                      placeholder="Port"
+                      label="Endpoint port"
                       aria-label="Endpoint port"
+                      start={443}
+                      value={ep.port}
+                      onChange={(port) => updateEndpoint(index, { port })}
+                      placeholder="443"
                     />
                   </GridItem>
-                  <GridItem span={3}>
+                  <GridItem span={6} sm={3}>
                     <FormSelect
                       id={`endpoint-protocol-${index}`}
                       data-testid={`endpoint-protocol-${index}`}
@@ -428,7 +447,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                       ))}
                     </FormSelect>
                   </GridItem>
-                  <GridItem span={2}>
+                  <GridItem span={12} sm={2}>
                     <Button
                       variant="link"
                       onClick={() =>
@@ -453,7 +472,19 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
                       </HelperText>
                     </GridItem>
                   )}
-                  <GridItem span={ep.protocol ? 5 : 12}>
+                  {portError(ep.port) && (
+                    <GridItem span={12}>
+                      <HelperText>
+                        <HelperTextItem
+                          variant="error"
+                          data-testid={`endpoint-port-error-${index}`}
+                        >
+                          {portError(ep.port)}
+                        </HelperTextItem>
+                      </HelperText>
+                    </GridItem>
+                  )}
+                  <GridItem span={12} sm={ep.protocol ? 5 : 12}>
                     {ep.protocol ? (
                       <FormSelect
                         id={`endpoint-access-${index}`}
@@ -514,14 +545,7 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
             >
               Add endpoint
             </Button>
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  Network endpoints sandboxes need to reach for this provider
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
+          </Field>
           {importProfiles.isError && (
             <Alert variant="danger" isInline title="Import failed">
               {(importProfiles.error as Error).message}
@@ -546,7 +570,11 @@ const CreateProfileModal: React.FC<CreateProfileModalProps> = ({
           variant="primary"
           onClick={submit}
           isDisabled={
-            !id || !displayName || hasHostProblem || importProfiles.isPending
+            !id ||
+            Boolean(idProblem) ||
+            !displayName ||
+            hasEndpointProblem ||
+            importProfiles.isPending
           }
           isLoading={importProfiles.isPending}
           data-testid="create-profile-submit"

@@ -3,10 +3,6 @@ import {
   Alert,
   Button,
   Form,
-  FormGroup,
-  FormHelperText,
-  HelperText,
-  HelperTextItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -16,30 +12,19 @@ import {
 
 import { useCreateWorkspace } from '../api/workspaces';
 import { useAlerts } from '../app/AlertContext';
-import KeyValueEditor from './KeyValueEditor';
+import { useI18n } from '../i18n';
+import {
+  MAX_ROUTABLE_NAME,
+  nameError,
+  readLabels,
+} from '../utils/metadataRules';
+import type { KeyValueRow } from '../utils/sandboxOptions';
+import Field from './Field';
+import MetadataField from './MetadataField';
 
 type CreateWorkspaceModalProps = {
   isOpen: boolean;
   onClose: () => void;
-};
-
-type LabelRow = { key: string; value: string };
-
-// The labels the rows describe. A row without a key is not a label and is
-// left out; a key given twice keeps its last value. Undefined when there are
-// none, so that a workspace without labels is created by the same request as
-// before.
-const labelsFromRows = (
-  rows: LabelRow[],
-): Record<string, string> | undefined => {
-  const labels: Record<string, string> = {};
-  for (const row of rows) {
-    const key = row.key.trim();
-    if (key) {
-      labels[key] = row.value.trim();
-    }
-  }
-  return Object.keys(labels).length > 0 ? labels : undefined;
 };
 
 const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
@@ -47,9 +32,14 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
   onClose,
 }) => {
   const [name, setName] = useState('');
-  const [labelRows, setLabelRows] = useState<LabelRow[]>([]);
+  const [labelRows, setLabelRows] = useState<KeyValueRow[]>([]);
   const createWorkspace = useCreateWorkspace();
   const { addSuccess } = useAlerts();
+  const { t } = useI18n('fields');
+
+  const nameProblem = nameError(name, MAX_ROUTABLE_NAME);
+  const { record: labels, error: labelsError } = readLabels(labelRows);
+  const isValid = Boolean(name) && !nameProblem && !labelsError;
 
   const close = () => {
     setName('');
@@ -59,8 +49,12 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
   };
 
   const submit = () => {
-    const labels = labelsFromRows(labelRows);
-    createWorkspace.mutate(labels ? { name, labels } : { name }, {
+    if (!isValid) {
+      return;
+    }
+    // Without labels the request has no labels key, not an empty map.
+    const hasLabels = Object.keys(labels).length > 0;
+    createWorkspace.mutate(hasLabels ? { name, labels } : { name }, {
       onSuccess: () => {
         addSuccess('Workspace created');
         close();
@@ -83,49 +77,33 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
             submit();
           }}
         >
-          <FormGroup label="Name" isRequired fieldId="workspace-name">
+          <Field
+            id="workspace-name"
+            label={t('workspace.name.label')}
+            help={t('workspace.name.help')}
+            hint={t('workspace.name.hint')}
+            hintTestId="workspace-name-help"
+            error={nameProblem}
+            isRequired
+          >
             <TextInput
               id="workspace-name"
               data-testid="workspace-name-input"
               isRequired
               value={name}
               onChange={(_event, value) => setName(value)}
+              placeholder={t('workspace.name.placeholder')}
+              validated={nameProblem ? 'error' : 'default'}
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  Lowercase letters, numbers and dashes (a DNS-1123 label), up
-                  to 19 characters, such as team-a.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup label="Labels" role="group" fieldId="workspace-labels">
-            {/* The editor's rows are a Stack, which is as tall as its
-                container. Directly in the form group that is the height of
-                the whole group, so the Add button and the help text below it
-                are pushed out of the dialog. A container of its own gives the
-                rows their natural height. */}
-            <div>
-              <KeyValueEditor
-                rows={labelRows}
-                onChange={setLabelRows}
-                keyPlaceholder="key, e.g. env"
-                valuePlaceholder="value, e.g. staging"
-                testIdPrefix="workspace-label"
-                addLabel="Add label"
-                itemLabel="Label"
-              />
-            </div>
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  Optional. Use labels to filter the workspace list. They
-                  can&apos;t be changed after the workspace is created.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
+          </Field>
+          <MetadataField
+            kind="labels"
+            idPrefix="workspace-label"
+            rows={labelRows}
+            onChange={setLabelRows}
+            hint={t('workspace.labelsHint')}
+            error={labelsError}
+          />
           {createWorkspace.isError && (
             <Alert
               variant="danger"
@@ -141,7 +119,7 @@ const CreateWorkspaceModal: React.FC<CreateWorkspaceModalProps> = ({
         <Button
           variant="primary"
           onClick={submit}
-          isDisabled={!name || createWorkspace.isPending}
+          isDisabled={!isValid || createWorkspace.isPending}
           isLoading={createWorkspace.isPending}
           data-testid="create-workspace-submit"
         >

@@ -4,29 +4,42 @@ import {
   Button,
   ExpandableSection,
   Form,
-  FormGroup,
-  FormHelperText,
   FormSection,
   Grid,
   GridItem,
-  HelperText,
-  HelperTextItem,
   Modal,
   ModalBody,
   ModalFooter,
   ModalHeader,
-  TextArea,
   TextInput,
 } from '@patternfly/react-core';
 
 import { useCreateTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
-import { parseLabels, resolveImage } from '../hooks/useCreateSandboxForm';
-import KeyValueEditor from './KeyValueEditor';
+import { useI18n } from '../i18n';
+import { resolveImage } from '../hooks/useCreateSandboxForm';
+import Field from './Field';
+import FieldHint from './FieldHint';
+import MetadataField from './MetadataField';
+import QuantityInput from './QuantityInput';
+import StepperInput from './StepperInput';
+import DriverConfigField from './sandbox/DriverConfigField';
+import ResourceFields from './sandbox/ResourceFields';
+import {
+  MAX_OBJECT_NAME,
+  nameError,
+  readAnnotations,
+  readEnvironment,
+  readLabels,
+} from '../utils/metadataRules';
+import {
+  DURATION_UNITS,
+  countError,
+  resourcesError,
+} from '../utils/quantities';
 import {
   parseDriverConfig,
   parseDurationMs,
-  rowsToRecord,
   type KeyValueRow,
 } from '../utils/sandboxOptions';
 import type { CreateSandboxTemplateRequest } from '../types';
@@ -44,13 +57,14 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
 }) => {
   const createTemplate = useCreateTemplate(workspace);
   const { addSuccess } = useAlerts();
+  const { t } = useI18n('fields');
   const [name, setName] = useState('');
   const [image, setImage] = useState('');
-  const [envText, setEnvText] = useState('');
+  const [envRows, setEnvRows] = useState<KeyValueRow[]>([]);
   const [gpuCount, setGpuCount] = useState('');
   const [cpu, setCpu] = useState('');
   const [memory, setMemory] = useState('');
-  const [labelsText, setLabelsText] = useState('');
+  const [labelRows, setLabelRows] = useState<KeyValueRow[]>([]);
   // Advanced options: `sandbox template create --annotation`, `--ready-within`,
   // `--max-burst` and `--driver-config-json`.
   const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>([]);
@@ -59,40 +73,46 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
   const [driverConfigText, setDriverConfigText] = useState('');
   const [isAdvancedExpanded, setAdvancedExpanded] = useState(false);
 
-  const env = parseLabels(envText);
-  const labels = parseLabels(labelsText);
-  const gpuInvalid = gpuCount !== '' && !/^[0-9]+$/.test(gpuCount);
-  const resolvedImage = image ? resolveImage(image) : '';
-  const isResolved = Boolean(image) && resolvedImage !== image.trim();
+  const nameProblem = nameError(name, MAX_OBJECT_NAME);
+  const imageProblem = /\s/.test(image.trim())
+    ? t('image.hasSpace')
+    : undefined;
+  const { record: env, error: envError } = readEnvironment(envRows);
+  const { record: labels, error: labelsError } = readLabels(labelRows);
   const { record: annotations, error: annotationsError } =
-    rowsToRecord(annotationRows);
+    readAnnotations(annotationRows);
+  const resolvedImage = resolveImage(image);
   const readyWithinMs = parseDurationMs(readyWithin);
   const readyWithinInvalid = readyWithinMs === null;
-  const maxBurstInvalid = maxBurst !== '' && !/^[1-9][0-9]*$/.test(maxBurst);
+  // A gateway keeps sandboxes ready only for a template that has both halves
+  // of the startup service level.
+  const isHalfStartup = Boolean(readyWithin) !== Boolean(maxBurst);
   const { value: driverConfig, error: driverConfigError } =
     parseDriverConfig(driverConfigText);
   // The section opens by itself around a field that needs correcting.
   const hasAdvancedError =
     Boolean(annotationsError || driverConfigError) ||
     readyWithinInvalid ||
-    maxBurstInvalid;
+    Boolean(countError(maxBurst));
   // The image is not required: a template without one stands for the
   // gateway's default image.
   const isValid =
     Boolean(name) &&
-    env !== null &&
-    labels !== null &&
-    !gpuInvalid &&
+    !nameProblem &&
+    !imageProblem &&
+    !envError &&
+    !labelsError &&
+    !resourcesError(cpu, memory, gpuCount) &&
     !hasAdvancedError;
 
   const reset = () => {
     setName('');
     setImage('');
-    setEnvText('');
+    setEnvRows([]);
     setGpuCount('');
     setCpu('');
     setMemory('');
-    setLabelsText('');
+    setLabelRows([]);
     setAnnotationRows([]);
     setReadyWithin('');
     setMaxBurst('');
@@ -107,7 +127,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
   };
 
   const submit = () => {
-    if (!isValid || env === null || labels === null) {
+    if (!isValid) {
       return;
     }
     const resources =
@@ -115,9 +135,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
         ? {
             ...(cpu ? { cpu } : {}),
             ...(memory ? { memory } : {}),
-            ...(Number(gpuCount) > 0
-              ? { gpu: { count: Number(gpuCount) } }
-              : {}),
+            ...(gpuCount ? { gpu: { count: Number(gpuCount) } } : {}),
           }
         : undefined;
     // Either half of the startup service level can be given without the
@@ -139,7 +157,7 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
         // gateway refuses a template without a workload, and takes a
         // workload without an image.
         workload: {
-          image: resolveImage(image) || undefined,
+          image: resolvedImage || undefined,
           environment: Object.keys(env).length > 0 ? env : undefined,
           resources,
         },
@@ -173,127 +191,71 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             submit();
           }}
         >
-          <FormGroup label="Name" isRequired fieldId="template-name">
+          <Field
+            id="template-name"
+            label={t('template.name.label')}
+            help={t('template.name.help')}
+            hint={t('template.name.hint')}
+            hintTestId="template-name-help"
+            error={nameProblem}
+            isRequired
+          >
             <TextInput
               id="template-name"
               data-testid="template-name-input"
               isRequired
               value={name}
               onChange={(_event, value) => setName(value)}
-              placeholder="claude-harness"
+              placeholder={t('template.name.placeholder')}
+              validated={nameProblem ? 'error' : 'default'}
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  A DNS-1123 label (lowercase letters, digits, and hyphens).
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup label="Image" fieldId="template-image">
+          </Field>
+          <Field
+            id="template-image"
+            label={t('image.label')}
+            help={t('image.help')}
+            hint={
+              resolvedImage !== image.trim()
+                ? t('image.resolved', { image: resolvedImage })
+                : t('template.imageHint')
+            }
+            hintTestId="template-image-help"
+            error={imageProblem}
+          >
             <TextInput
               id="template-image"
               data-testid="template-image-input"
               value={image}
               onChange={(_event, value) => setImage(value)}
-              placeholder="Leave empty for the gateway's default image"
+              placeholder={t('image.placeholder')}
+              validated={imageProblem ? 'error' : 'default'}
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem data-testid="template-image-help">
-                  {isResolved
-                    ? `Community image — resolves to ${resolvedImage}`
-                    : "Optional. A community sandbox name (base, python, ollama, …) or a fully-qualified OCI image reference. Leaving it empty uses the gateway's default image for every sandbox created from the template."}
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup label="Environment" fieldId="template-env">
-            <TextInput
-              id="template-env"
-              data-testid="template-env-input"
-              value={envText}
-              onChange={(_event, value) => setEnvText(value)}
-              placeholder="HARNESS=claude, LOG_LEVEL=info"
-              validated={env === null ? 'error' : 'default'}
-            />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem variant={env === null ? 'error' : 'default'}>
-                  {env === null
-                    ? 'Environment must be comma-separated key=value pairs'
-                    : 'Optional comma-separated key=value pairs baked into the template'}
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup
-            label="Resources"
-            fieldId="template-resources"
-            role="group"
-          >
-            <Grid hasGutter>
-              <GridItem span={4}>
-                <TextInput
-                  id="template-gpu"
-                  data-testid="template-gpu-input"
-                  value={gpuCount}
-                  onChange={(_event, value) => setGpuCount(value)}
-                  placeholder="GPUs (e.g. 1)"
-                  validated={gpuInvalid ? 'error' : 'default'}
-                  aria-label="GPU count"
-                />
-              </GridItem>
-              <GridItem span={4}>
-                <TextInput
-                  id="template-cpu"
-                  data-testid="template-cpu-input"
-                  value={cpu}
-                  onChange={(_event, value) => setCpu(value)}
-                  placeholder="CPU (e.g. 2, 500m)"
-                  aria-label="CPU"
-                />
-              </GridItem>
-              <GridItem span={4}>
-                <TextInput
-                  id="template-memory"
-                  data-testid="template-memory-input"
-                  value={memory}
-                  onChange={(_event, value) => setMemory(value)}
-                  placeholder="Memory (e.g. 4Gi)"
-                  aria-label="Memory"
-                />
-              </GridItem>
-            </Grid>
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem variant={gpuInvalid ? 'error' : 'default'}>
-                  {gpuInvalid
-                    ? 'GPU count must be a whole number'
-                    : 'All optional. CPU and memory use Kubernetes quantities.'}
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup label="Labels" fieldId="template-labels">
-            <TextInput
-              id="template-labels"
-              data-testid="template-labels-input"
-              value={labelsText}
-              onChange={(_event, value) => setLabelsText(value)}
-              placeholder="team=ml, kind=agent"
-              validated={labels === null ? 'error' : 'default'}
-            />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem variant={labels === null ? 'error' : 'default'}>
-                  {labels === null
-                    ? 'Labels must be comma-separated key=value pairs'
-                    : 'Optional comma-separated key=value pairs, used for filtering'}
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
+          </Field>
+          <MetadataField
+            kind="environment"
+            idPrefix="template-env"
+            rows={envRows}
+            onChange={setEnvRows}
+            hint={t('template.environmentHint')}
+            error={envError}
+          />
+          <ResourceFields
+            idPrefix="template"
+            cpu={cpu}
+            onCpuChange={setCpu}
+            memory={memory}
+            onMemoryChange={setMemory}
+            gpuCount={gpuCount}
+            onGpuCountChange={setGpuCount}
+          />
+          <MetadataField
+            kind="labels"
+            idPrefix="template-label"
+            rows={labelRows}
+            onChange={setLabelRows}
+            hint={t('template.labelsHint')}
+            error={labelsError}
+          />
           <ExpandableSection
             toggleText="Advanced options"
             isExpanded={isAdvancedExpanded || hasAdvancedError}
@@ -301,112 +263,77 @@ const CreateTemplateModal: React.FC<CreateTemplateModalProps> = ({
             data-testid="template-advanced-expand"
           >
             <FormSection>
-              <FormGroup
-                label="Annotations"
-                fieldId="template-annotations"
-                role="group"
-              >
-                <KeyValueEditor
-                  rows={annotationRows}
-                  onChange={setAnnotationRows}
-                  testIdPrefix="template-annotation"
-                  addLabel="Add annotation"
-                  itemLabel="Annotation"
-                />
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem
-                      variant={annotationsError ? 'error' : 'default'}
-                      data-testid="template-annotations-help"
-                    >
-                      {annotationsError ??
-                        'Metadata kept with the template. Unlike labels, annotations cannot be filtered on.'}
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
-              <FormGroup
-                label="Startup service level"
-                fieldId="template-startup"
-                role="group"
-              >
+              <MetadataField
+                kind="annotations"
+                idPrefix="template-annotation"
+                rows={annotationRows}
+                onChange={setAnnotationRows}
+                help={t('template.annotationsHelp')}
+                hint={t('annotations.hint')}
+                error={annotationsError}
+              />
+              <div>
                 <Grid hasGutter>
-                  <GridItem span={6}>
-                    <TextInput
+                  <GridItem md={6}>
+                    <Field
                       id="template-ready-within"
-                      data-testid="template-ready-within-input"
-                      value={readyWithin}
-                      onChange={(_event, value) => setReadyWithin(value)}
-                      placeholder="Ready within (e.g. 30s, 5m, 1h)"
-                      validated={readyWithinInvalid ? 'error' : 'default'}
-                      aria-label="Ready within"
-                    />
+                      label={t('template.readyWithin.label')}
+                      help={t('template.readyWithin.help')}
+                      hintTestId="template-ready-within-error"
+                      error={
+                        readyWithinInvalid
+                          ? t('template.readyWithin.invalid')
+                          : undefined
+                      }
+                    >
+                      <QuantityInput
+                        id="template-ready-within"
+                        data-testid="template-ready-within-input"
+                        label={t('template.readyWithin.label')}
+                        units={DURATION_UNITS}
+                        value={readyWithin}
+                        onChange={setReadyWithin}
+                        isInvalid={readyWithinInvalid}
+                      />
+                    </Field>
                   </GridItem>
-                  <GridItem span={6}>
-                    <TextInput
+                  <GridItem md={6}>
+                    <Field
                       id="template-max-burst"
-                      data-testid="template-max-burst-input"
-                      value={maxBurst}
-                      onChange={(_event, value) => setMaxBurst(value)}
-                      placeholder="Max burst (e.g. 4)"
-                      validated={maxBurstInvalid ? 'error' : 'default'}
-                      aria-label="Max burst"
-                    />
+                      label={t('template.maxBurst.label')}
+                      help={t('template.maxBurst.help')}
+                      hintTestId="template-max-burst-error"
+                      error={countError(maxBurst)}
+                    >
+                      <StepperInput
+                        id="template-max-burst"
+                        data-testid="template-max-burst-input"
+                        label={t('template.maxBurst.label')}
+                        min={1}
+                        value={maxBurst}
+                        onChange={setMaxBurst}
+                        isInvalid={Boolean(countError(maxBurst))}
+                      />
+                    </Field>
                   </GridItem>
                 </Grid>
-                <FormHelperText>
-                  <HelperText>
-                    {readyWithinInvalid && (
-                      <HelperTextItem
-                        variant="error"
-                        data-testid="template-ready-within-error"
-                      >
-                        Ready within must be a whole number greater than zero
-                        followed by s, m or h
-                      </HelperTextItem>
-                    )}
-                    {maxBurstInvalid && (
-                      <HelperTextItem
-                        variant="error"
-                        data-testid="template-max-burst-error"
-                      >
-                        Max burst must be a whole number greater than zero
-                      </HelperTextItem>
-                    )}
-                    {!readyWithinInvalid && !maxBurstInvalid && (
-                      <HelperTextItem>
-                        Both optional. Ready within is the target time for a
-                        sandbox from this template to become ready. Max burst is
-                        the maximum startup burst associated with the template.
-                      </HelperTextItem>
-                    )}
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
-              <FormGroup label="Driver config" fieldId="template-driver-config">
-                <TextArea
-                  id="template-driver-config"
-                  data-testid="template-driver-config-input"
-                  value={driverConfigText}
-                  onChange={(_event, value) => setDriverConfigText(value)}
-                  rows={4}
-                  resizeOrientation="vertical"
-                  className="pf-v6-u-font-family-monospace"
-                  placeholder='{"kubernetes": {"pod": {"node_selector": {"pool": "gpu"}}}}'
-                  validated={driverConfigError ? 'error' : 'default'}
-                />
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem
-                      variant={driverConfigError ? 'error' : 'default'}
-                      data-testid="template-driver-config-help"
-                    >
-                      {driverConfigError ??
-                        'A JSON object keyed by compute driver name, applied to every sandbox created from the template. The gateway refuses it unless its administrator has enabled allow_driver_config.'}
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
+                <FieldHint
+                  variant={isHalfStartup ? 'warning' : 'default'}
+                  data-testid="template-startup-help"
+                >
+                  {!isHalfStartup
+                    ? t('template.startup.hint')
+                    : readyWithin
+                      ? t('template.startup.needsBurst')
+                      : t('template.startup.needsTime')}
+                </FieldHint>
+              </div>
+              <DriverConfigField
+                idPrefix="template"
+                value={driverConfigText}
+                onChange={setDriverConfigText}
+                error={driverConfigError}
+              />
             </FormSection>
           </ExpandableSection>
           {createTemplate.isError && (

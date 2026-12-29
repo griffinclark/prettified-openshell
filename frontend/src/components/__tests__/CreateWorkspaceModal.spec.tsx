@@ -64,10 +64,10 @@ describe('CreateWorkspaceModal', () => {
     });
   });
 
-  it('leaves out a row without a key and trims what is sent', () => {
+  it('leaves out an empty row and trims what is sent', () => {
     render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
     type('workspace-name-input', 'team-a');
-    addLabel(0, '  ', 'orphan value');
+    addLabel(0, '  ', '');
     addLabel(1, ' env ', ' staging ');
     // A label may have an empty value.
     addLabel(2, 'canary', '');
@@ -95,9 +95,45 @@ describe('CreateWorkspaceModal', () => {
     expect(screen.getByTestId('create-workspace-submit')).toBeDisabled();
   });
 
+  it.each([
+    ['', 'orphan value', 'needs a name'],
+    ['env', 'my staging', 'my staging'],
+  ])('refuses the label %j = %j and says why', (key, value, reason) => {
+    render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
+    type('workspace-name-input', 'team-a');
+    addLabel(0, key, value);
+    expect(screen.getByTestId('workspace-label-help')).toHaveTextContent(
+      reason,
+    );
+    expect(screen.getByTestId('create-workspace-submit')).toBeDisabled();
+  });
+
+  it.each(['Team A', 'team-', 'a-name-over-the-limit'])(
+    'refuses the name %j and says why',
+    (name) => {
+      render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
+      const usual = screen.getByTestId('workspace-name-help').textContent;
+      type('workspace-name-input', name);
+      expect(screen.getByTestId('workspace-name-input')).toBeInvalid();
+      expect(screen.getByTestId('workspace-name-help')).not.toHaveTextContent(
+        usual as string,
+      );
+      expect(screen.getByTestId('create-workspace-submit')).toBeDisabled();
+    },
+  );
+
+  it('explains its fields beside their labels', () => {
+    render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
+    for (const label of ['Name', 'Labels']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('says how long a name may be and that labels are fixed at creation', () => {
     render(<CreateWorkspaceModal isOpen onClose={jest.fn()} />);
-    expect(screen.getByText(/up\s+to 19 characters/)).toBeInTheDocument();
+    expect(screen.getByText(/Up to 19 lowercase letters/)).toBeInTheDocument();
     expect(
       screen.getByText(/can't be changed after the workspace is created/),
     ).toBeInTheDocument();

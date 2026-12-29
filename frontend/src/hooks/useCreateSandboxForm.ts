@@ -16,10 +16,14 @@ import {
 } from '../components/policy/policyBuilder';
 import { policyToText } from '../utils/policyFile';
 import {
-  parseDriverConfig,
-  rowsToRecord,
-  type KeyValueRow,
-} from '../utils/sandboxOptions';
+  MAX_ROUTABLE_NAME,
+  nameError as nameErrorOf,
+  readAnnotations,
+  readEnvironment,
+  readLabels,
+} from '../utils/metadataRules';
+import { resourcesError } from '../utils/quantities';
+import { parseDriverConfig, type KeyValueRow } from '../utils/sandboxOptions';
 import type {
   CreateSandboxFromTemplateRequest,
   CreateSandboxRequest,
@@ -40,23 +44,6 @@ export const resolveImage = (input: string): string => {
 // is only space, is not one.
 export const POLICY_REQUIRED =
   'A policy is required. Write one in the policy file, or load one from a file.';
-
-// Labels written as `team=ml, kind=agent`, as the template forms take them.
-export const parseLabels = (raw: string): Record<string, string> | null => {
-  const labels: Record<string, string> = {};
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return labels;
-  }
-  for (const pair of trimmed.split(',')) {
-    const [key, ...rest] = pair.split('=');
-    if (!key?.trim() || rest.length === 0 || !rest.join('=').trim()) {
-      return null;
-    }
-    labels[key.trim()] = rest.join('=').trim();
-  }
-  return labels;
-};
 
 // What a sandbox starts from: where its image comes from, and with a template
 // its environment and resources too. It is one choice because the gateway
@@ -181,7 +168,7 @@ export const useCreateSandboxForm = ({
   const [isAdvancedExpanded, setAdvancedExpanded] = useState(false);
   const launch = useSandboxLaunchOptions();
 
-  const gpuInvalid = gpuCount !== '' && !/^[0-9]+$/.test(gpuCount);
+  const nameError = nameErrorOf(name, MAX_ROUTABLE_NAME);
   const resolvedImage = image ? resolveImage(image) : '';
   const isResolved = image && resolvedImage !== image.trim();
   // The image the create names: none for the gateway's own default, and none
@@ -196,15 +183,15 @@ export const useCreateSandboxForm = ({
     startFrom.kind === 'image' && !resolvedImage ? IMAGE_REQUIRED : undefined;
 
   const { record: environment, error: envError } = useMemo(
-    () => rowsToRecord(envRows),
+    () => readEnvironment(envRows),
     [envRows],
   );
   const { record: labels, error: labelsError } = useMemo(
-    () => rowsToRecord(labelRows),
+    () => readLabels(labelRows),
     [labelRows],
   );
   const { record: annotations, error: annotationsError } = useMemo(
-    () => rowsToRecord(annotationRows),
+    () => readAnnotations(annotationRows),
     [annotationRows],
   );
   const { value: driverConfig, error: driverConfigError } = useMemo(
@@ -216,12 +203,14 @@ export const useCreateSandboxForm = ({
   // review can say where to go. With a template the environment, the
   // resources and the platform options are the template's: the form does not
   // show its own, so what they hold is neither sent nor in the way.
-  const hasBasicsError = Boolean(imageError);
+  const hasBasicsError = Boolean(nameError || imageError);
   const hasRunError = (!isFromTemplate && Boolean(envError)) || !launch.isValid;
   const hasAdvancedError = Boolean(
     labelsError || annotationsError || (!isFromTemplate && driverConfigError),
   );
-  const hasResourcesError = (!isFromTemplate && gpuInvalid) || hasAdvancedError;
+  const hasResourcesError =
+    (!isFromTemplate && Boolean(resourcesError(cpu, memory, gpuCount))) ||
+    hasAdvancedError;
   const hasFilesError = [...readWrite, ...readOnly].some((path) =>
     pathInvalidReason(path),
   );
@@ -344,6 +333,7 @@ export const useCreateSandboxForm = ({
   return {
     name,
     setName,
+    nameError,
     startFrom,
     setStartFrom,
     isFromTemplate,
@@ -383,7 +373,6 @@ export const useCreateSandboxForm = ({
     // Resources.
     gpuCount,
     setGpuCount,
-    gpuInvalid,
     cpu,
     setCpu,
     memory,

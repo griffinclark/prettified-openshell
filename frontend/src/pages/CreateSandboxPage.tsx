@@ -23,17 +23,10 @@ import {
   Flex,
   FlexItem,
   Form,
-  FormGroup,
-  FormHelperText,
   FormSection,
   FormSelect,
   FormSelectOption,
-  Grid,
-  GridItem,
-  HelperText,
-  HelperTextItem,
   PageSection,
-  TextArea,
   TextInput,
   Title,
   Wizard,
@@ -51,7 +44,8 @@ import {
   type CreatedSandbox,
 } from '../api/sandboxSettings';
 import { useAlerts } from '../app/AlertContext';
-import KeyValueEditor from '../components/KeyValueEditor';
+import Field from '../components/Field';
+import MetadataField from '../components/MetadataField';
 import PolicyDocumentInput from '../components/policy/PolicyDocumentInput';
 import {
   AccessField,
@@ -65,7 +59,10 @@ import {
   isAuditEndpoint,
 } from '../components/policy/policyBuilder';
 import ApprovalModeFailureAlert from '../components/sandbox/ApprovalModeFailureAlert';
+import DriverConfigField from '../components/sandbox/DriverConfigField';
+import ResourceFields from '../components/sandbox/ResourceFields';
 import SandboxLaunchFields from '../components/sandbox/SandboxLaunchFields';
+import SandboxNameField from '../components/sandbox/SandboxNameField';
 import StartFromField from '../components/sandbox/StartFromField';
 import {
   useCreateSandboxForm,
@@ -352,6 +349,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
   onCancel,
 }) => {
   const { t } = useI18n('sandboxes');
+  const { t: tFields } = useI18n('fields');
   const defaultImage = useDefaultSandboxImage();
   const form = useCreateSandboxForm({
     defaultImage: defaultImage?.image,
@@ -513,24 +511,15 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                 <WizardStep
                   name="Basics"
                   id="basics"
+                  status={form.nameError ? 'error' : 'default'}
                   footer={<StepFooter isFirst />}
                 >
                   <Form onSubmit={(event) => event.preventDefault()}>
-                    <FormGroup label="Name" fieldId="sandbox-name">
-                      <TextInput
-                        id="sandbox-name"
-                        data-testid="sandbox-name-input"
-                        value={form.name}
-                        onChange={(_event, value) => form.setName(value)}
-                      />
-                      <FormHelperText>
-                        <HelperText>
-                          <HelperTextItem>
-                            {t('create.nameHelper')}
-                          </HelperTextItem>
-                        </HelperText>
-                      </FormHelperText>
-                    </FormGroup>
+                    <SandboxNameField
+                      idPrefix="sandbox"
+                      value={form.name}
+                      onChange={form.setName}
+                    />
                     <StartFromField workspace={workspace} form={form} />
                     <ProvidersField workspace={workspace} form={form} />
                   </Form>
@@ -588,32 +577,14 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                         Environment variables are set by the template.
                       </Content>
                     ) : (
-                      <FormGroup
-                        label="Environment variables"
-                        fieldId="sandbox-env"
-                        role="group"
-                      >
-                        <KeyValueEditor
-                          rows={form.envRows}
-                          onChange={form.setEnvRows}
-                          keyPlaceholder="NAME"
-                          valuePlaceholder="value"
-                          testIdPrefix="sandbox-env"
-                          itemLabel="Environment variable"
-                          addLabel="Add variable"
-                        />
-                        <FormHelperText>
-                          <HelperText>
-                            <HelperTextItem
-                              variant={form.envError ? 'error' : 'default'}
-                              data-testid="sandbox-env-help"
-                            >
-                              {form.envError ??
-                                'Visible on the sandbox page. For API keys and tokens, attach a provider instead.'}
-                            </HelperTextItem>
-                          </HelperText>
-                        </FormHelperText>
-                      </FormGroup>
+                      <MetadataField
+                        kind="environment"
+                        idPrefix="sandbox-env"
+                        rows={form.envRows}
+                        onChange={form.setEnvRows}
+                        hint={tFields('sandbox.environmentHint')}
+                        error={form.envError}
+                      />
                     )}
                   </Form>
                 </WizardStep>
@@ -634,63 +605,15 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                         You can still add labels and annotations.
                       </Content>
                     ) : (
-                      <>
-                        <Content component="p">
-                          Optional. Empty fields use the compute driver&apos;s
-                          defaults.
-                        </Content>
-                        <Grid hasGutter>
-                          <GridItem md={4}>
-                            <FormGroup label="CPU" fieldId="sandbox-cpu">
-                              <TextInput
-                                id="sandbox-cpu"
-                                data-testid="sandbox-cpu-input"
-                                value={form.cpu}
-                                onChange={(_event, value) => form.setCpu(value)}
-                                placeholder="2 or 500m"
-                              />
-                            </FormGroup>
-                          </GridItem>
-                          <GridItem md={4}>
-                            <FormGroup label="Memory" fieldId="sandbox-memory">
-                              <TextInput
-                                id="sandbox-memory"
-                                data-testid="sandbox-memory-input"
-                                value={form.memory}
-                                onChange={(_event, value) =>
-                                  form.setMemory(value)
-                                }
-                                placeholder="4Gi"
-                              />
-                            </FormGroup>
-                          </GridItem>
-                          <GridItem md={4}>
-                            <FormGroup label="GPUs" fieldId="sandbox-gpu">
-                              <TextInput
-                                id="sandbox-gpu"
-                                data-testid="sandbox-gpu-input"
-                                value={form.gpuCount}
-                                onChange={(_event, value) =>
-                                  form.setGpuCount(value)
-                                }
-                                placeholder="1"
-                                validated={
-                                  form.gpuInvalid ? 'error' : 'default'
-                                }
-                              />
-                            </FormGroup>
-                          </GridItem>
-                        </Grid>
-                        <HelperText>
-                          <HelperTextItem
-                            variant={form.gpuInvalid ? 'error' : 'default'}
-                          >
-                            {form.gpuInvalid
-                              ? 'GPUs must be a whole number.'
-                              : 'CPU and memory are limits, in Kubernetes quantities such as 500m or 4Gi.'}
-                          </HelperTextItem>
-                        </HelperText>
-                      </>
+                      <ResourceFields
+                        idPrefix="sandbox"
+                        cpu={form.cpu}
+                        onCpuChange={form.setCpu}
+                        memory={form.memory}
+                        onMemoryChange={form.setMemory}
+                        gpuCount={form.gpuCount}
+                        onGpuCountChange={form.setGpuCount}
+                      />
                     )}
                     <ExpandableSection
                       toggleText={
@@ -707,62 +630,28 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                       data-testid="sandbox-advanced"
                     >
                       <FormSection>
-                        <FormGroup
-                          label="Labels"
-                          fieldId="sandbox-labels"
-                          role="group"
-                        >
-                          <KeyValueEditor
-                            rows={form.labelRows}
-                            onChange={form.setLabelRows}
-                            keyPlaceholder="team"
-                            valuePlaceholder="ml"
-                            testIdPrefix="sandbox-label"
-                            itemLabel="Label"
-                            addLabel="Add label"
-                          />
-                          <FormHelperText>
-                            <HelperText>
-                              <HelperTextItem
-                                variant={form.labelsError ? 'error' : 'default'}
-                              >
-                                {form.labelsError ??
-                                  'Used to filter the sandbox list.'}
-                              </HelperTextItem>
-                            </HelperText>
-                          </FormHelperText>
-                        </FormGroup>
-                        <FormGroup
-                          label="Annotations"
-                          fieldId="sandbox-annotations"
-                          role="group"
-                        >
-                          <KeyValueEditor
-                            rows={form.annotationRows}
-                            onChange={form.setAnnotationRows}
-                            testIdPrefix="sandbox-annotation"
-                            itemLabel="Annotation"
-                            addLabel="Add annotation"
-                          />
-                          <FormHelperText>
-                            <HelperText>
-                              <HelperTextItem
-                                variant={
-                                  form.annotationsError ? 'error' : 'default'
-                                }
-                                data-testid="sandbox-annotations-help"
-                              >
-                                {form.annotationsError ??
-                                  "Free-form metadata. Unlike labels, you can't filter by annotations."}
-                              </HelperTextItem>
-                            </HelperText>
-                          </FormHelperText>
-                        </FormGroup>
+                        <MetadataField
+                          kind="labels"
+                          idPrefix="sandbox-label"
+                          rows={form.labelRows}
+                          onChange={form.setLabelRows}
+                          hint={tFields('sandbox.labelsHint')}
+                          error={form.labelsError}
+                        />
+                        <MetadataField
+                          kind="annotations"
+                          idPrefix="sandbox-annotation"
+                          rows={form.annotationRows}
+                          onChange={form.setAnnotationRows}
+                          hint={tFields('annotations.hint')}
+                          error={form.annotationsError}
+                        />
                         {!form.isFromTemplate && (
                           <>
-                            <FormGroup
-                              label="Log level"
-                              fieldId="sandbox-log-level"
+                            <Field
+                              id="sandbox-log-level"
+                              label={tFields('logLevel.label')}
+                              help={tFields('logLevel.help')}
                             >
                               <FormSelect
                                 id="sandbox-log-level"
@@ -774,7 +663,7 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                               >
                                 <FormSelectOption
                                   value=""
-                                  label="Gateway default"
+                                  label={tFields('logLevel.default')}
                                 />
                                 {LOG_LEVELS.map((level) => (
                                   <FormSelectOption
@@ -784,10 +673,12 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                                   />
                                 ))}
                               </FormSelect>
-                            </FormGroup>
-                            <FormGroup
-                              label="Runtime class"
-                              fieldId="sandbox-runtime-class"
+                            </Field>
+                            <Field
+                              id="sandbox-runtime-class"
+                              label={tFields('runtimeClass.label')}
+                              help={tFields('runtimeClass.help')}
+                              hint={tFields('runtimeClass.hint')}
                             >
                               <TextInput
                                 id="sandbox-runtime-class"
@@ -796,53 +687,17 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                                 onChange={(_event, value) =>
                                   form.setRuntimeClassName(value)
                                 }
-                                placeholder="Leave empty for the platform default"
+                                placeholder={tFields(
+                                  'runtimeClass.placeholder',
+                                )}
                               />
-                              <FormHelperText>
-                                <HelperText>
-                                  <HelperTextItem>
-                                    A Kubernetes RuntimeClass, such as kata. The
-                                    Docker and VM drivers reject it, and the
-                                    Podman driver ignores it.
-                                  </HelperTextItem>
-                                </HelperText>
-                              </FormHelperText>
-                            </FormGroup>
-                            <FormGroup
-                              label="Driver config"
-                              fieldId="sandbox-driver-config"
-                            >
-                              <TextArea
-                                id="sandbox-driver-config"
-                                data-testid="sandbox-driver-config-input"
-                                value={form.driverConfigText}
-                                onChange={(_event, value) =>
-                                  form.setDriverConfigText(value)
-                                }
-                                rows={3}
-                                resizeOrientation="vertical"
-                                className="pf-v6-u-font-family-monospace"
-                                placeholder='{"kubernetes": {"pod": {"node_selector": {"pool": "gpu"}}}}'
-                                validated={
-                                  form.driverConfigError ? 'error' : 'default'
-                                }
-                              />
-                              <FormHelperText>
-                                <HelperText>
-                                  <HelperTextItem
-                                    variant={
-                                      form.driverConfigError
-                                        ? 'error'
-                                        : 'default'
-                                    }
-                                    data-testid="sandbox-driver-config-help"
-                                  >
-                                    {form.driverConfigError ??
-                                      'A JSON object keyed by compute driver name. Requires allow_driver_config on the gateway.'}
-                                  </HelperTextItem>
-                                </HelperText>
-                              </FormHelperText>
-                            </FormGroup>
+                            </Field>
+                            <DriverConfigField
+                              idPrefix="sandbox"
+                              value={form.driverConfigText}
+                              onChange={form.setDriverConfigText}
+                              error={form.driverConfigError}
+                            />
                           </>
                         )}
                       </FormSection>
@@ -877,6 +732,12 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
                           Show the file
                         </Button>
                       }
+                    />
+                  )}
+                  {form.nameError && (
+                    <StepErrorAlert
+                      stepId="basics"
+                      title="Fix a field on the Basics step"
                     />
                   )}
                   {form.imageError && (

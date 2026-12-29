@@ -374,6 +374,43 @@ describe('ConfigureRefreshModal', () => {
     });
   };
 
+  it('says what each strategy needs, and offers it in the list', () => {
+    renderModal();
+    fireEvent.change(screen.getByTestId('refresh-strategy'), {
+      target: { value: 'aws-sts-assume-role' },
+    });
+    expect(screen.getByTestId('refresh-material-help')).toHaveTextContent(
+      'Needs role_arn.',
+    );
+    fireEvent.click(screen.getByTestId('add-material-entry'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show choices for Material key 0' }),
+    );
+    expect(
+      within(screen.getByRole('listbox')).getAllByRole('option'),
+    ).toHaveLength(7);
+    // One that is secret is hidden without having to be told.
+    fireEvent.click(
+      screen.getByRole('option', { name: /^aws_secret_access_key/ }),
+    );
+    expect(screen.getByLabelText('Material key 0')).toHaveValue(
+      'aws_secret_access_key',
+    );
+    expect(screen.getByLabelText('Material value 0')).toHaveAttribute(
+      'type',
+      'password',
+    );
+  });
+
+  it('explains its fields beside their labels', () => {
+    renderModal();
+    for (const label of ['Credential', 'Strategy', 'Material', 'Expires at']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   // Whether a value is secret belongs to its row, not to the text of its key:
   // correcting the key must neither show the value nor send it as plain
   // material.
@@ -428,7 +465,8 @@ describe('ConfigureRefreshModal', () => {
     });
     addEntry(0, 'client_id', 'an-id');
     addEntry(1, 'client_secret', 's3cr3t-value');
-    fireEvent.click(screen.getAllByLabelText('Secret')[1]);
+    // Known to be secret by its name.
+    expect(screen.getAllByLabelText('Secret')[1]).toBeChecked();
 
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Remove material entry' })[0],

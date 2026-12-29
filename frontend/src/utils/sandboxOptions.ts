@@ -26,6 +26,29 @@ export const rowsToRecord = (
   return { record };
 };
 
+// The rows that pasted text stands for: `team=ml, kind=agent`, or the lines of
+// an env file. Undefined for text that is anything else.
+export const pastedRows = (text: string): KeyValueRow[] | undefined => {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+  // A comma parts two pairs only where there is a pair on either side of it.
+  const parts =
+    lines.length === 1 && lines[0].split(',').every((part) => /=/.test(part))
+      ? lines[0].split(',')
+      : lines;
+  const rows: KeyValueRow[] = [];
+  for (const part of parts) {
+    const pair = /^\s*(?:export\s+)?([^=\s]+)\s*=\s*(.*?)\s*$/.exec(part);
+    if (!pair) {
+      return undefined;
+    }
+    rows.push({ key: pair[1], value: pair[2].replace(/^(["'])(.*)\1$/, '$2') });
+  }
+  return rows.length > 0 ? rows : undefined;
+};
+
 // Reads the command field as an argv: one argument per line, each exactly as
 // typed. No shell parses a sandbox's main command, so nothing is split on
 // spaces or unquoted here either. Empty lines are skipped.

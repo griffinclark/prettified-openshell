@@ -5,12 +5,9 @@ import {
   Checkbox,
   Flex,
   FlexItem,
-  FormGroup,
-  FormHelperText,
+  Form,
   FormSelect,
   FormSelectOption,
-  HelperText,
-  HelperTextItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -26,6 +23,13 @@ import type {
   RefreshStrategy,
 } from '../../types';
 import { credentialForKey } from '../../utils/providerProfiles';
+import {
+  REFRESH_MATERIAL,
+  isSecretMaterial,
+} from '../../utils/refreshMaterial';
+import { useI18n } from '../../i18n';
+import Field from '../Field';
+import SuggestInput from '../SuggestInput';
 
 type ConfigureRefreshModalProps = {
   isOpen: boolean;
@@ -53,6 +57,9 @@ const STRATEGIES: { value: RefreshStrategy; label: string }[] = [
   { value: 'aws-sts-assume-role', label: 'AWS STS Assume Role' },
 ];
 
+const inWords = (names: string[]): string =>
+  names.join(', ').replace(/, (?=[^,]*$)/, ' and ');
+
 // The strategy a profile declares, as this form's request spells it.
 const declaredStrategy = (strategy: string): RefreshStrategy | undefined =>
   STRATEGIES.find(
@@ -68,12 +75,18 @@ const ConfigureRefreshForm: React.FC<ConfigureRefreshModalProps> = ({
   onSubmit,
   onClose,
 }) => {
+  const { t } = useI18n('fields');
   const [credentialKey, setCredentialKey] = useState('');
   const [strategy, setStrategy] = useState<RefreshStrategy>(
     'oauth2-refresh-token',
   );
   const [expiresAt, setExpiresAt] = useState('');
   const entries = useMaterialEntries();
+
+  const material = REFRESH_MATERIAL[strategy];
+  const materialKeys = material
+    ? [...material.required, ...material.optional]
+    : [];
 
   const declared = credentialForKey(profile, credentialKey)?.refresh;
   const describe = (key: string): string | undefined =>
@@ -126,125 +139,181 @@ const ConfigureRefreshForm: React.FC<ConfigureRefreshModalProps> = ({
     >
       <ModalHeader title="Configure refresh" />
       <ModalBody>
-        <FormGroup
-          label="Credential"
-          isRequired
-          fieldId="refresh-credential-key"
-        >
-          <FormSelect
+        <Form onSubmit={(event) => event.preventDefault()}>
+          <Field
             id="refresh-credential-key"
-            data-testid="refresh-credential-key"
-            value={credentialKey}
-            onChange={(_event, value) => chooseCredential(value)}
+            label={t('refresh.credential.label')}
+            help={t('refresh.credential.help')}
+            isRequired
           >
-            <FormSelectOption value="" label="Select a credential" isDisabled />
-            {credentialNames.map((name) => (
-              <FormSelectOption key={name} value={name} label={name} />
-            ))}
-          </FormSelect>
-        </FormGroup>
-        <FormGroup label="Strategy" isRequired fieldId="refresh-strategy">
-          <FormSelect
-            id="refresh-strategy"
-            data-testid="refresh-strategy"
-            value={strategy}
-            onChange={(_event, value) => setStrategy(value as RefreshStrategy)}
-          >
-            {STRATEGIES.map((s) => (
-              <FormSelectOption key={s.value} value={s.value} label={s.label} />
-            ))}
-          </FormSelect>
-          {declared && (
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  The provider profile declares{' '}
-                  {declared.strategy.toLowerCase()} for this credential
-                  {declared.tokenUrl ? `, at ${declared.tokenUrl}` : ''}.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          )}
-        </FormGroup>
-        <FormGroup
-          label="Material (key/value pairs)"
-          fieldId="refresh-material"
-        >
-          {entries.materialEntries.map((entry, index) => (
-            <Flex
-              key={index}
-              gap={{ default: 'gapSm' }}
-              alignItems={{ default: 'alignItemsCenter' }}
-              flexWrap={{ default: 'nowrap' }}
-              className="pf-v6-u-mb-sm"
+            <FormSelect
+              id="refresh-credential-key"
+              data-testid="refresh-credential-key"
+              value={credentialKey}
+              onChange={(_event, value) => chooseCredential(value)}
             >
-              <FlexItem flex={{ default: 'flex_1' }}>
-                <TextInput
-                  aria-label={`Material key ${index}`}
-                  placeholder="Key"
-                  value={entry.key}
-                  onChange={(_event, value) => entries.updateKey(index, value)}
-                />
-              </FlexItem>
-              <FlexItem flex={{ default: 'flex_1' }}>
-                <TextInput
-                  aria-label={`Material value ${index}`}
-                  placeholder={describe(entry.key) ?? 'Value'}
-                  type={entry.secret ? 'password' : 'text'}
-                  value={entry.value}
-                  onChange={(_event, value) =>
-                    entries.updateValue(index, value)
-                  }
-                />
-              </FlexItem>
-              <FlexItem>
-                <Checkbox
-                  id={`secret-${index}`}
-                  label="Secret"
-                  isChecked={entry.secret}
-                  onChange={(_event, checked) =>
-                    entries.toggleSecret(index, checked)
-                  }
-                />
-              </FlexItem>
-              <FlexItem>
-                <Button
-                  variant="plain"
-                  aria-label="Remove material entry"
-                  onClick={() => entries.removeEntry(index)}
-                  icon={<MinusCircleIcon />}
-                />
-              </FlexItem>
-            </Flex>
-          ))}
-          <Button
-            variant="link"
-            icon={<PlusCircleIcon />}
-            onClick={entries.addEntry}
-            data-testid="add-material-entry"
+              <FormSelectOption
+                value=""
+                label="Select a credential"
+                isDisabled
+              />
+              {credentialNames.map((name) => (
+                <FormSelectOption key={name} value={name} label={name} />
+              ))}
+            </FormSelect>
+          </Field>
+          <Field
+            id="refresh-strategy"
+            label={t('refresh.strategy.label')}
+            help={t('refresh.strategy.help')}
+            hint={
+              <>
+                {t(`refresh.strategies.${strategy}`)}
+                {declared && (
+                  <>
+                    {' '}
+                    The provider profile declares{' '}
+                    {declared.strategy.toLowerCase()} for this credential
+                    {declared.tokenUrl ? `, at ${declared.tokenUrl}` : ''}.
+                  </>
+                )}
+              </>
+            }
+            isRequired
           >
-            Add material entry
-          </Button>
-        </FormGroup>
-        <FormGroup label="Expires at (optional)" fieldId="refresh-expires">
-          <TextInput
+            <FormSelect
+              id="refresh-strategy"
+              data-testid="refresh-strategy"
+              value={strategy}
+              onChange={(_event, value) =>
+                setStrategy(value as RefreshStrategy)
+              }
+            >
+              {STRATEGIES.map((s) => (
+                <FormSelectOption
+                  key={s.value}
+                  value={s.value}
+                  label={s.label}
+                />
+              ))}
+            </FormSelect>
+          </Field>
+          <Field
+            id="refresh-material"
+            label={t('refresh.material.label')}
+            help={t('refresh.material.help')}
+            hint={
+              material &&
+              t(
+                material.optional.length > 0
+                  ? 'refresh.material.hintOptional'
+                  : 'refresh.material.hint',
+                {
+                  required: inWords(material.required),
+                  optional: inWords(material.optional),
+                },
+              )
+            }
+            hintTestId="refresh-material-help"
+            role="group"
+          >
+            {entries.materialEntries.map((entry, index) => (
+              <Flex
+                key={index}
+                gap={{ default: 'gapSm' }}
+                alignItems={{ default: 'alignItemsCenter' }}
+                flexWrap={{ default: 'wrap', sm: 'nowrap' }}
+                className="pf-v6-u-mb-sm"
+              >
+                <FlexItem
+                  flex={{ default: 'flex_1' }}
+                  style={{ minWidth: '10rem' }}
+                >
+                  <SuggestInput
+                    id={`refresh-material-key-${index}`}
+                    label={`Material key ${index}`}
+                    placeholder="Key"
+                    options={materialKeys.map((value) => ({
+                      value,
+                      description: t(`refresh.material.keys.${value}`),
+                    }))}
+                    value={entry.key}
+                    onChange={(key) => {
+                      entries.updateKey(index, key);
+                      if (isSecretMaterial(key.trim())) {
+                        entries.toggleSecret(index, true);
+                      }
+                    }}
+                  />
+                </FlexItem>
+                <FlexItem
+                  flex={{ default: 'flex_1' }}
+                  style={{ minWidth: '10rem' }}
+                >
+                  <TextInput
+                    aria-label={`Material value ${index}`}
+                    placeholder={describe(entry.key) ?? 'Value'}
+                    type={entry.secret ? 'password' : 'text'}
+                    value={entry.value}
+                    onChange={(_event, value) =>
+                      entries.updateValue(index, value)
+                    }
+                  />
+                </FlexItem>
+                <FlexItem>
+                  <Checkbox
+                    id={`secret-${index}`}
+                    label="Secret"
+                    isChecked={entry.secret}
+                    onChange={(_event, checked) =>
+                      entries.toggleSecret(index, checked)
+                    }
+                  />
+                </FlexItem>
+                <FlexItem>
+                  <Button
+                    variant="plain"
+                    aria-label="Remove material entry"
+                    onClick={() => entries.removeEntry(index)}
+                    icon={<MinusCircleIcon />}
+                  />
+                </FlexItem>
+              </Flex>
+            ))}
+            <Button
+              variant="link"
+              icon={<PlusCircleIcon />}
+              onClick={entries.addEntry}
+              data-testid="add-material-entry"
+            >
+              Add material entry
+            </Button>
+          </Field>
+          <Field
             id="refresh-expires"
-            data-testid="refresh-expires"
-            type="datetime-local"
-            value={expiresAt}
-            onChange={(_event, value) => setExpiresAt(value)}
-          />
-        </FormGroup>
-        {error && (
-          <Alert
-            variant="danger"
-            isInline
-            title="Couldn't configure refresh"
-            className="pf-v6-u-mt-md"
+            label={t('refresh.expiresAt.label')}
+            help={t('refresh.expiresAt.help')}
+            hint={t('refresh.expiresAt.hint')}
           >
-            {error}
-          </Alert>
-        )}
+            <TextInput
+              id="refresh-expires"
+              data-testid="refresh-expires"
+              type="datetime-local"
+              value={expiresAt}
+              onChange={(_event, value) => setExpiresAt(value)}
+            />
+          </Field>
+          {error && (
+            <Alert
+              variant="danger"
+              isInline
+              title="Couldn't configure refresh"
+              className="pf-v6-u-mt-md"
+            >
+              {error}
+            </Alert>
+          )}
+        </Form>
       </ModalBody>
       <ModalFooter>
         <Button

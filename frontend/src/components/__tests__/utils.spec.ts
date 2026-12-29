@@ -9,7 +9,7 @@ import {
   getEnforcementLabel,
 } from '../sandbox/SandboxEgressSummary';
 import { getStatusDotColor } from '../StatusDot';
-import { parseLabels, resolveImage } from '../../hooks/useCreateSandboxForm';
+import { resolveImage } from '../../hooks/useCreateSandboxForm';
 import type { NetworkPolicyRule } from '../../types';
 
 describe('resolveImage', () => {
@@ -26,29 +26,6 @@ describe('resolveImage', () => {
   });
 });
 import { policyTemplates } from '../policy/policyTemplates';
-
-describe('parseLabels', () => {
-  it('parses comma-separated pairs', () => {
-    expect(parseLabels('team=ml, kind=agent')).toEqual({
-      team: 'ml',
-      kind: 'agent',
-    });
-  });
-
-  it('keeps equals signs inside values', () => {
-    expect(parseLabels('query=a=b')).toEqual({ query: 'a=b' });
-  });
-
-  it('returns empty map for blank input', () => {
-    expect(parseLabels('  ')).toEqual({});
-  });
-
-  it('rejects malformed pairs', () => {
-    expect(parseLabels('noequals')).toBeNull();
-    expect(parseLabels('key=')).toBeNull();
-    expect(parseLabels('=value')).toBeNull();
-  });
-});
 
 describe('formatAge', () => {
   const now = 1_000_000_000_000;

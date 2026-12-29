@@ -132,7 +132,7 @@ describe('ConnectCard', () => {
   it('puts the port that is typed into the forward commands', () => {
     render(<ConnectCard sandboxName="my-agent" workspace="team-a" />);
     const port = screen.getByTestId('connect-forward-port');
-    expect(port).toHaveValue(8080);
+    expect(port).toHaveValue('8080');
 
     fireEvent.change(port, { target: { value: '3000' } });
 
@@ -150,6 +150,19 @@ describe('ConnectCard', () => {
       'openshell --workspace team-a sandbox connect my-agent',
     );
     expect(port).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('counts the port with its buttons, and explains it', () => {
+    render(<ConnectCard sandboxName="my-agent" workspace="team-a" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Port' }));
+    expect(command('forward-start')).toBe(
+      'openshell --workspace team-a forward start 8081 my-agent',
+    );
+    for (const label of ['Port']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
   });
 
   it('marks a port that is out of range and shows a placeholder', () => {

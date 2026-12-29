@@ -222,6 +222,16 @@ describe('SandboxLogsTab', () => {
     expect(sinceBox()).not.toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('offers the usual windows', () => {
+    renderTab();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show choices for Since' }),
+    );
+    fireEvent.click(screen.getByRole('option', { name: /^1h/ }));
+    expect(sinceBox()).toHaveValue('1h');
+    expect(lastRequest().filters.sinceDurationMs).toBe(3_600_000);
+  });
+
   it('does not apply something that is not a duration, and says why', () => {
     renderTab();
 

@@ -215,17 +215,16 @@ describe('SandboxSettingsTab', () => {
     );
   });
 
-  it('asks for the type of a setting that has no value, and sends that type', () => {
+  it('sends a setting that has no value in the type OpenShell takes it in', () => {
     renderTab();
     fireEvent.click(
       screen.getByTestId('edit-sandbox-agent_policy_proposals_enabled'),
     );
-    fireEvent.change(
-      screen.getByTestId(
+    expect(
+      screen.queryByTestId(
         'edit-sandbox-value-agent_policy_proposals_enabled-type',
       ),
-      { target: { value: 'boolean' } },
-    );
+    ).not.toBeInTheDocument();
     fireEvent.change(
       screen.getByTestId('edit-sandbox-value-agent_policy_proposals_enabled'),
       { target: { value: 'true' } },
@@ -328,6 +327,47 @@ describe('SandboxSettingsTab', () => {
     renderTab();
     fireEvent.click(screen.getByTestId('delete-sandbox-retries'));
     expect(screen.getByText(refusal)).toBeInTheDocument();
+  });
+
+  it('offers the settings OpenShell has, each with its type and its values', () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('add-sandbox-setting'));
+    const choose = (key: string) => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show choices for Key' }),
+      );
+      fireEvent.click(
+        screen.getByRole('option', { name: new RegExp(`^${key}`) }),
+      );
+    };
+    const value = () => screen.getByTestId('new-sandbox-setting-value');
+
+    choose('agent_policy_proposals_enabled');
+    expect(
+      screen.queryByTestId('new-sandbox-setting-value-type'),
+    ).not.toBeInTheDocument();
+    expect(value()).toHaveValue('false');
+
+    choose('proposal_approval_mode');
+    expect(
+      Array.from(value().querySelectorAll('option')).map((o) => o.value),
+    ).toEqual(['manual', 'auto']);
+    fireEvent.change(value(), { target: { value: 'auto' } });
+    fireEvent.click(screen.getByTestId('confirm-add-sandbox-setting'));
+    expect(mockSet).toHaveBeenCalledWith(
+      { key: 'proposal_approval_mode', value: 'auto' },
+      expect.anything(),
+    );
+  });
+
+  it('explains the fields of a new setting beside their labels', () => {
+    renderTab();
+    fireEvent.click(screen.getByTestId('add-sandbox-setting'));
+    for (const label of ['Key', 'Value']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
   });
 
   it('adds a setting by key with a typed value', () => {

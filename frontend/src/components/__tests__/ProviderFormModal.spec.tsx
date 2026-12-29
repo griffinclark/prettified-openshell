@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ProviderFormModal from '../provider/ProviderFormModal';
 import {
   credentialStorageKey,
@@ -14,6 +14,7 @@ import type { Provider, ProviderProfile } from '../../types';
 
 const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
+const mockClose = jest.fn();
 let mockProfiles: ProviderProfile[] = [];
 // The providers the workspace already has, which a new one is named against.
 let mockProviders: Provider[] = [];
@@ -128,7 +129,7 @@ const renderEdit = (existing: Provider) =>
       provider={existing}
       workspace="team-a"
       isOpen
-      onClose={jest.fn()}
+      onClose={mockClose}
     />,
   );
 
@@ -361,6 +362,131 @@ describe('ProviderFormModal', () => {
       credentialExpiresAtMs: { OPENAI_API_KEY: 4070908800000 },
       config: undefined,
     });
+  });
+
+  it('takes the expiry from a calendar that offers no day gone by', () => {
+    jest.useFakeTimers({
+      now: new Date(2030, 4, 15),
+      doNotFake: ['requestAnimationFrame', 'setTimeout'],
+    });
+    try {
+      renderEdit(provider({ credentialNames: ['OPENAI_API_KEY'] }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Choose a date for api_key expiry',
+        }),
+      );
+      expect(
+        screen.getByRole('button', { name: '14 May 2030' }),
+      ).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: '20 May 2030' }));
+
+      expect(screen.getByLabelText('api_key expiry')).toHaveValue('2030-05-20');
+      fireEvent.click(screen.getByTestId('edit-provider-submit'));
+      expect(mockUpdate.mock.calls[0][0]).toMatchObject({
+        credentialExpiresAtMs: { OPENAI_API_KEY: Date.UTC(2030, 4, 20) },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('closes the calendar with Escape, and keeps the form', async () => {
+    renderEdit(provider({ credentialNames: ['OPENAI_API_KEY'] }));
+    const choose = screen.getByRole('button', {
+      name: 'Choose a date for api_key expiry',
+    });
+    fireEvent.click(choose);
+    expect(screen.getByLabelText('Select year')).toBeInTheDocument();
+
+    fireEvent.keyDown(document.activeElement ?? document.body, {
+      key: 'Escape',
+    });
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Select year')).not.toBeInTheDocument(),
+    );
+    expect(choose).toHaveFocus();
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  it('closes the calendar with its button, or by going back to the field', async () => {
+    renderEdit(provider({ credentialNames: ['OPENAI_API_KEY'] }));
+    const press = (element: HTMLElement) => {
+      fireEvent.pointerDown(element);
+      fireEvent.click(element);
+    };
+    const choose = screen.getByRole('button', {
+      name: 'Choose a date for api_key expiry',
+    });
+    const isClosed = () =>
+      waitFor(() =>
+        expect(screen.queryByLabelText('Select year')).not.toBeInTheDocument(),
+      );
+
+    press(choose);
+    expect(screen.getByLabelText('Select year')).toBeInTheDocument();
+    press(choose);
+    await isClosed();
+
+    press(choose);
+    const field = screen.getByLabelText('api_key expiry');
+    field.focus();
+    press(field);
+    await isClosed();
+    expect(choose).not.toHaveFocus();
+  });
+
+  it('keeps the month someone paged to when the page is drawn again', () => {
+    const existing = provider({ credentialNames: ['OPENAI_API_KEY'] });
+    const { rerender } = renderEdit(existing);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Choose a date for api_key expiry' }),
+    );
+    const year = screen.getByLabelText('Select year');
+    fireEvent.change(year, { target: { value: '2031' } });
+    expect(year).toHaveValue(2031);
+    const shown = () =>
+      screen.getAllByRole('button', { name: /^\d+ \w+ 2031$/ }).length;
+    expect(shown()).toBeGreaterThan(27);
+
+    rerender(
+      <ProviderFormModal
+        mode="edit"
+        provider={existing}
+        workspace="team-a"
+        isOpen
+        onClose={mockClose}
+      />,
+    );
+    expect(shown()).toBeGreaterThan(27);
+  });
+
+  it('explains its fields beside their labels', () => {
+    renderCreate();
+    fillCreateForm(openai, { api_key: 'sk-1' });
+    for (const label of ['Name', 'Type', 'api_key', 'Configuration']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  // The gateway takes any name for a provider, unlike for a sandbox, a
+  // workspace or a template. It limits only the length.
+  it('takes any name of up to 253 characters', () => {
+    renderCreate();
+    fillCreateForm(openai, { api_key: 'sk-1' });
+    const name = screen.getByTestId('provider-name-input');
+    const create = screen.getByTestId('create-provider-submit');
+
+    fireEvent.change(name, { target: { value: 'My OpenAI_2' } });
+    expect(name).toBeValid();
+    expect(create).toBeEnabled();
+
+    fireEvent.change(name, { target: { value: 'a'.repeat(254) } });
+    expect(name).toBeInvalid();
+    expect(screen.getByText(/at most 253 characters/)).toBeInTheDocument();
+    expect(create).toBeDisabled();
   });
 
   // 0, epoch seconds and text that is no date used to be sent as an expiry in

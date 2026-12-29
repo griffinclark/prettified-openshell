@@ -29,6 +29,7 @@ import { useSandboxLogs, watchSandboxLogs } from '../../api/sandboxes';
 import { useI18n } from '../../i18n';
 import LogLineDetailModal from '../LogLineDetailModal';
 import RefreshErrorAlert from '../RefreshErrorAlert';
+import SuggestInput from '../SuggestInput';
 import { parseSinceDuration } from '../../utils/duration';
 import { buildLogRows, logViewerRowOf } from '../../utils/logLines';
 import type { LogLine } from '../../types';
@@ -41,6 +42,7 @@ type SandboxLogsTabProps = {
 
 // Bound retained history as well as the largest line count the tab offers.
 const MAX_LOG_LINES = 2000;
+const SINCE_CHOICES = ['5m', '15m', '1h', '6h', '24h'];
 const LOG_LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
 
 // How far from the end of the log, in pixels, still counts as being at it. A
@@ -85,6 +87,7 @@ const SandboxLogsTab: React.FC<SandboxLogsTabProps> = ({
   isActive = true,
 }) => {
   const { t } = useI18n();
+  const { t: tFields } = useI18n('fields');
   const [level, setLevel] = useState('');
   const [source, setSource] = useState('');
   const [lines, setLines] = useState(DEFAULT_LOG_LINES);
@@ -397,13 +400,18 @@ const SandboxLogsTab: React.FC<SandboxLogsTabProps> = ({
             </FormSelect>
           </ToolbarItem>
           <ToolbarItem>
-            <TextInput
-              aria-label="Since"
-              placeholder="Since, e.g. 5m"
-              value={since}
-              onChange={changeFilter(setSince)}
-              validated={sinceIsInvalid ? 'error' : 'default'}
+            <SuggestInput
+              id="logs-since"
               data-testid="logs-since-input"
+              label={tFields('logsSince.label')}
+              options={SINCE_CHOICES.map((value) => ({
+                value,
+                description: tFields(`logsSince.choices.${value}`),
+              }))}
+              placeholder={tFields('logsSince.placeholder')}
+              value={since}
+              onChange={(value) => changeFilter(setSince)(undefined, value)}
+              isInvalid={sinceIsInvalid}
             />
           </ToolbarItem>
           <ToolbarItem alignSelf="center">

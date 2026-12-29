@@ -15,12 +15,15 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
-  NumberInput,
   TextArea,
   TextInput,
 } from '@patternfly/react-core';
 
+import { useI18n } from '../../i18n';
+import { portError } from '../../utils/quantities';
+import Field from '../Field';
 import FieldHelp from '../FieldHelp';
+import PortInput from '../PortInput';
 import {
   ENDPOINT_PROTOCOLS,
   emptyEndpoint,
@@ -49,11 +52,16 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
   const [addForm, setAddForm] = useState<EndpointFormValues>({
     ...emptyEndpoint,
   });
+  const { t } = useI18n('fields');
+  // Kept as it is typed, so that an empty or a wrong port can be corrected.
+  const [port, setPort] = useState(String(emptyEndpoint.port));
+  const isPortValid = Boolean(port.trim()) && !portError(port);
   const [addRuleName, setAddRuleName] = useState('');
   const [isMoreOpen, setMoreOpen] = useState(false);
 
   const handleClose = () => {
     setAddForm({ ...emptyEndpoint });
+    setPort(String(emptyEndpoint.port));
     setAddRuleName('');
     setMoreOpen(false);
     onClose();
@@ -105,8 +113,8 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               value={addRuleName}
               onChange={(_event, value) => setAddRuleName(value)}
               placeholder={
-                host
-                  ? generatedRuleName(host, addForm.port)
+                host && isPortValid
+                  ? generatedRuleName(host, Number(port))
                   : 'allow_<host>_<port>'
               }
             />
@@ -119,7 +127,14 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          <FormGroup label="Host" isRequired fieldId="endpoint-host">
+          <FormGroup
+            label="Host"
+            labelHelp={
+              <FieldHelp label="Host">{t('endpoint.host.help')}</FieldHelp>
+            }
+            isRequired
+            fieldId="endpoint-host"
+          >
             <TextInput
               id="endpoint-host"
               data-testid="endpoint-host-input"
@@ -139,29 +154,33 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          <FormGroup label="Port" isRequired fieldId="endpoint-port">
-            <NumberInput
+          <Field
+            id="endpoint-port"
+            label={t('endpoint.port.label')}
+            help={t('endpoint.ports.help')}
+            hint={t('endpoint.port.hint')}
+            error={portError(port)}
+            isRequired
+          >
+            <PortInput
               id="endpoint-port"
               data-testid="endpoint-port-input"
-              value={addForm.port}
-              min={1}
-              max={65535}
-              onMinus={() =>
-                setAddForm((f) => ({ ...f, port: Math.max(1, f.port - 1) }))
-              }
-              onPlus={() =>
-                setAddForm((f) => ({
-                  ...f,
-                  port: Math.min(65535, f.port + 1),
-                }))
-              }
-              onChange={(event) => {
-                const value = Number((event.target as HTMLInputElement).value);
-                if (!isNaN(value)) setAddForm((f) => ({ ...f, port: value }));
-              }}
+              label={t('endpoint.port.label')}
+              start={443}
+              value={port}
+              onChange={setPort}
+              isRequired
             />
-          </FormGroup>
-          <FormGroup label="Protocol" fieldId="endpoint-protocol">
+          </Field>
+          <FormGroup
+            label="Protocol"
+            labelHelp={
+              <FieldHelp label="Protocol">
+                {t('endpoint.protocol.help')}
+              </FieldHelp>
+            }
+            fieldId="endpoint-protocol"
+          >
             <FormSelect
               id="endpoint-protocol"
               data-testid="endpoint-protocol-select"
@@ -185,7 +204,13 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          <FormGroup label="Access" fieldId="endpoint-access">
+          <FormGroup
+            label="Access"
+            labelHelp={
+              <FieldHelp label="Access">{t('endpoint.access.help')}</FieldHelp>
+            }
+            fieldId="endpoint-access"
+          >
             <FormSelect
               id="endpoint-access"
               data-testid="endpoint-access-select"
@@ -210,7 +235,15 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               />
             </FormSelect>
           </FormGroup>
-          <FormGroup label="Enforcement" fieldId="endpoint-enforcement">
+          <FormGroup
+            label="Enforcement"
+            labelHelp={
+              <FieldHelp label="Enforcement">
+                {t('endpoint.enforcement.help')}
+              </FieldHelp>
+            }
+            fieldId="endpoint-enforcement"
+          >
             <FormSelect
               id="endpoint-enforcement"
               data-testid="endpoint-enforcement-select"
@@ -232,7 +265,15 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
               />
             </FormSelect>
           </FormGroup>
-          <FormGroup label="Binaries" fieldId="endpoint-binary">
+          <FormGroup
+            label="Binaries"
+            labelHelp={
+              <FieldHelp label="Binaries">
+                {t('endpoint.binaries.help')}
+              </FieldHelp>
+            }
+            fieldId="endpoint-binary"
+          >
             <TextArea
               id="endpoint-binary"
               data-testid="endpoint-binary-input"
@@ -259,7 +300,15 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
             onToggle={(_event, expanded) => setMoreOpen(expanded)}
             data-testid="endpoint-more-options"
           >
-            <FormGroup label="Allowed IPs" fieldId="endpoint-allowed-ips">
+            <FormGroup
+              label="Allowed IPs"
+              labelHelp={
+                <FieldHelp label="Allowed IPs">
+                  {t('endpoint.allowedIps.help')}
+                </FieldHelp>
+              }
+              fieldId="endpoint-allowed-ips"
+            >
               <TextArea
                 id="endpoint-allowed-ips"
                 data-testid="endpoint-allowed-ips-input"
@@ -349,8 +398,10 @@ const AddEndpointModal: React.FC<AddEndpointModalProps> = ({
       <ModalFooter>
         <Button
           variant="primary"
-          onClick={() => onSubmit(addRuleName, addForm)}
-          isDisabled={!host || isPending}
+          onClick={() =>
+            onSubmit(addRuleName, { ...addForm, port: Number(port) })
+          }
+          isDisabled={!host || !isPortValid || isPending}
           isLoading={isPending}
           data-testid="submit-add-endpoint"
         >

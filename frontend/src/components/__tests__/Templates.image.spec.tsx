@@ -107,7 +107,9 @@ describe('CreateTemplateModal image', () => {
   it('keeps the rest of the workload of a template without an image', () => {
     renderModal();
     type('template-name-input', 'default-image');
-    type('template-env-input', 'MODE=test');
+    fireEvent.click(screen.getByTestId('template-env-add'));
+    type('template-env-key-0', 'MODE');
+    type('template-env-value-0', 'test');
     type('template-cpu-input', '500m');
     fireEvent.click(submitButton());
 

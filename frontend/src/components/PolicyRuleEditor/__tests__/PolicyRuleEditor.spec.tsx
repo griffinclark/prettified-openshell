@@ -329,6 +329,39 @@ describe('PolicyRuleEditor', () => {
       ]);
     });
 
+    it('offers the methods a request rule takes, and explains its fields', () => {
+      renderEditor();
+      expandRow('network-rule-api');
+      fireEvent.click(screen.getByTestId('endpoint-api-0-add-l7-rule'));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show choices for Method' }),
+      );
+      const choices = within(screen.getByRole('listbox'))
+        .getAllByRole('option')
+        .map((option) => option.textContent);
+      expect(choices).toHaveLength(9);
+      [
+        'GET',
+        'HEAD',
+        'OPTIONS',
+        'POST',
+        'PUT',
+        'PATCH',
+        'DELETE',
+        '*',
+        'WEBSOCKET_TEXT',
+      ].forEach((method, index) =>
+        expect(choices[index]?.startsWith(method)).toBe(true),
+      );
+      fireEvent.click(screen.getByRole('option', { name: /^DELETE/ }));
+      expect(screen.getByTestId('l7-method-input')).toHaveValue('DELETE');
+      for (const label of ['Rule', 'Method', 'Path']) {
+        expect(
+          screen.getByRole('button', { name: `More about ${label}` }),
+        ).toBeInTheDocument();
+      }
+    });
+
     it("appends a request rule and declares the endpoint's whole scope", () => {
       renderEditor();
       expandRow('network-rule-api');

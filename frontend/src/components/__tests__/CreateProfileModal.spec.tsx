@@ -39,6 +39,10 @@ const type = (testId: string, text: string) => {
   }
 };
 
+// Replaces what a field holds.
+const set = (testId: string, value: string) =>
+  fireEvent.change(screen.getByTestId(testId), { target: { value } });
+
 const submitted = (): ImportProfileRequest =>
   (mockImport.mock.calls[0][0] as ImportProfileRequest[])[0];
 
@@ -169,6 +173,50 @@ describe('CreateProfileModal network endpoints', () => {
         access: 'NETWORK_ACCESS_PRESET_READ_WRITE',
       },
     ]);
+  });
+
+  it('takes a port from 1 to 65535, with buttons to count it', () => {
+    addCredentialedEndpoint();
+    set('endpoint-port-0', '70000');
+    expect(screen.getByTestId('endpoint-port-0')).toBeInvalid();
+    expect(screen.getByTestId('endpoint-port-error-0')).toHaveTextContent(
+      '1 to 65535',
+    );
+    expect(screen.getByTestId('create-profile-submit')).toBeDisabled();
+
+    set('endpoint-port-0', '8442');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Increase Endpoint port' }),
+    );
+    fireEvent.click(screen.getByTestId('create-profile-submit'));
+    expect(submitted().networkEndpoints?.[0].port).toBe(8443);
+  });
+
+  it('says what the chosen category is for, and explains its fields', () => {
+    renderModal();
+    set('profile-category-select', 'SOURCE_CONTROL');
+    expect(screen.getByTestId('profile-category-help')).toHaveTextContent(
+      'Git hosting',
+    );
+    for (const label of [
+      'Profile ID',
+      'Display name',
+      'Category',
+      'Credentials',
+      'Network endpoints',
+    ]) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it('refuses an ID the gateway would refuse', () => {
+    renderModal();
+    fillRequired();
+    type('profile-id-input', 'My LLM');
+    expect(screen.getByTestId('profile-id-input')).toBeInvalid();
+    expect(screen.getByTestId('create-profile-submit')).toBeDisabled();
   });
 
   it('sends the access preset that was chosen', () => {

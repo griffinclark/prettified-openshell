@@ -208,23 +208,18 @@ describe('SettingsPage', () => {
     });
   });
 
-  it('asks for the type of a setting that was never set', () => {
+  it('knows the type of a documented setting that was never set', () => {
     renderPage();
     fireEvent.click(screen.getByTestId('edit-agent_policy_proposals_enabled'));
-
     expect(
-      screen.getByText(
-        /gateway doesn't report it while the setting has no value/i,
-      ),
-    ).toBeInTheDocument();
-    fireEvent.change(
-      screen.getByTestId('edit-value-agent_policy_proposals_enabled-type'),
-      { target: { value: 'boolean' } },
+      screen.queryByTestId('edit-value-agent_policy_proposals_enabled-type'),
+    ).not.toBeInTheDocument();
+
+    const value = screen.getByTestId(
+      'edit-value-agent_policy_proposals_enabled',
     );
-    fireEvent.change(
-      screen.getByTestId('edit-value-agent_policy_proposals_enabled'),
-      { target: { value: 'true' } },
-    );
+    expect(value).toHaveValue('false');
+    fireEvent.change(value, { target: { value: 'true' } });
     fireEvent.click(screen.getByTestId('save-agent_policy_proposals_enabled'));
     confirmSet();
 
@@ -232,6 +227,45 @@ describe('SettingsPage', () => {
       key: 'agent_policy_proposals_enabled',
       value: true,
     });
+  });
+
+  it('asks for the type of any other setting that was never set', () => {
+    renderPage({
+      settingsRevision: 1,
+      settings: [{ key: 'some_future_key' }],
+    });
+    fireEvent.click(screen.getByTestId('edit-some_future_key'));
+    expect(
+      screen.getByText(
+        /gateway doesn't report it while the setting has no value/i,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('edit-value-some_future_key-type'), {
+      target: { value: 'boolean' },
+    });
+    fireEvent.change(screen.getByTestId('edit-value-some_future_key'), {
+      target: { value: 'true' },
+    });
+    fireEvent.click(screen.getByTestId('save-some_future_key'));
+    confirmSet();
+
+    expect(mockSet.mock.calls[0][0]).toEqual({
+      key: 'some_future_key',
+      value: true,
+    });
+  });
+
+  it('offers only the values a setting takes, and one it already has', () => {
+    renderPage({
+      settingsRevision: 1,
+      settings: [{ key: 'proposal_approval_mode', value: 'later' }],
+    });
+    fireEvent.click(screen.getByTestId('edit-proposal_approval_mode'));
+    const value = screen.getByTestId('edit-value-proposal_approval_mode');
+    expect(value).toHaveValue('later');
+    expect(
+      Array.from(value.querySelectorAll('option')).map((o) => o.value),
+    ).toEqual(['manual', 'auto', 'later']);
   });
 
   it('saves an integer setting as a number and refuses text that is not one', () => {
@@ -251,15 +285,15 @@ describe('SettingsPage', () => {
 
   it('saves a string setting as a string, whatever the text reads as', () => {
     renderPage();
-    fireEvent.click(screen.getByTestId('edit-proposal_approval_mode'));
-    fireEvent.change(screen.getByTestId('edit-value-proposal_approval_mode'), {
+    fireEvent.click(screen.getByTestId('edit-ocsf_schema_version'));
+    fireEvent.change(screen.getByTestId('edit-value-ocsf_schema_version'), {
       target: { value: 'true' },
     });
-    fireEvent.click(screen.getByTestId('save-proposal_approval_mode'));
+    fireEvent.click(screen.getByTestId('save-ocsf_schema_version'));
     confirmSet();
 
     expect(mockSet.mock.calls[0][0]).toEqual({
-      key: 'proposal_approval_mode',
+      key: 'ocsf_schema_version',
       value: 'true',
     });
   });
@@ -291,6 +325,53 @@ describe('SettingsPage', () => {
       screen.queryByTestId('edit-value-proposal_approval_mode'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('new-setting-key')).toBeInTheDocument();
+  });
+
+  it('offers the settings OpenShell has, each with its type and its values', () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId('add-setting'));
+    const choose = (key: string) => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show choices for Key' }),
+      );
+      fireEvent.click(
+        screen.getByRole('option', { name: new RegExp(`^${key}`) }),
+      );
+    };
+    const value = () => screen.getByTestId('new-setting-value');
+
+    const typeHint = /rejects a value of another type/;
+    expect(screen.getByText(typeHint)).toBeInTheDocument();
+
+    choose('agent_policy_proposals_enabled');
+    // It has just been chosen for them.
+    expect(screen.queryByText(typeHint)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('new-setting-value-type'),
+    ).not.toBeInTheDocument();
+    expect(value()).toHaveValue('false');
+
+    choose('proposal_approval_mode');
+    expect(
+      Array.from(value().querySelectorAll('option')).map((o) => o.value),
+    ).toEqual(['manual', 'auto']);
+    fireEvent.change(value(), { target: { value: 'auto' } });
+    fireEvent.click(screen.getByTestId('confirm-add-setting'));
+    confirmSet();
+    expect(mockSet.mock.calls[0][0]).toEqual({
+      key: 'proposal_approval_mode',
+      value: 'auto',
+    });
+  });
+
+  it('explains the fields of a new setting beside their labels', () => {
+    renderPage();
+    fireEvent.click(screen.getByTestId('add-setting'));
+    for (const label of ['Key', 'Value']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
   });
 
   it('adds a setting in the chosen type', () => {
@@ -391,10 +472,11 @@ describe('SettingsPage confirmation before a setting is written', () => {
     ['ocsf_json_enabled', 'true', 'ocsf_json_enabled = true', 'a boolean'],
     [
       'proposal_approval_mode',
-      'true',
-      'proposal_approval_mode = true',
+      'auto',
+      'proposal_approval_mode = auto',
       'a string',
     ],
+    ['ocsf_schema_version', 'true', 'ocsf_schema_version = true', 'a string'],
     ['retries', '9', 'retries = 9', 'an integer'],
     ['ocsf_schema_version', '', 'ocsf_schema_version = ""', 'a string'],
   ])(
@@ -470,10 +552,10 @@ describe('SettingsPage confirmation before a setting is written', () => {
   // does, and says so when it refuses one. These are its own words (0.1.2).
   it('shows the gateway refusing an edited value, in its own words, under the row', () => {
     const refusal =
-      "setting 'proposal_approval_mode' expects one of [manual, auto]; got 'banana'";
+      "setting 'proposal_approval_mode' expects one of [manual]; got 'auto'";
     refuseWith(refusal);
     renderPage();
-    editMode('banana');
+    editMode('auto');
 
     confirmSet();
 
@@ -483,7 +565,7 @@ describe('SettingsPage confirmation before a setting is written', () => {
     ).toHaveTextContent(refusal);
     // The value is still there to be corrected.
     expect(screen.getByTestId('edit-value-proposal_approval_mode')).toHaveValue(
-      'banana',
+      'auto',
     );
     expect(mockAddSuccess).not.toHaveBeenCalled();
   });

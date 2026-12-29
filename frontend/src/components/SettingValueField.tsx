@@ -22,6 +22,8 @@ type SettingValueFieldProps = {
   // Whether the type can be chosen. False when the gateway reported the
   // setting's current value, whose type is the one the setting takes.
   canChooseType: boolean;
+  // The values the setting takes, where they are few.
+  allowedValues?: string[];
   // What the value control holds: the text of a string or an integer, or
   // "true" / "false" for a boolean.
   text: string;
@@ -36,62 +38,75 @@ const SettingValueField: React.FC<SettingValueFieldProps> = ({
   valueTestId,
   type,
   canChooseType,
+  allowedValues,
   text,
   onChange,
   focusOnMount,
-}) => (
-  <Flex
-    gap={{ default: 'gapSm' }}
-    flexWrap={{ default: 'nowrap' }}
-    alignItems={{ default: 'alignItemsCenter' }}
-  >
-    {canChooseType && (
-      <FlexItem>
-        <FormSelect
-          id={`${id}-type`}
-          data-testid={`${valueTestId}-type`}
-          aria-label="Value type"
-          value={type}
-          onChange={(_event, next) =>
-            onChange(next as SettingType, emptySettingText(next as SettingType))
-          }
-        >
-          {SETTING_TYPES.map((option) => (
-            <FormSelectOption
-              key={option.type}
-              value={option.type}
-              label={option.label}
-            />
-          ))}
-        </FormSelect>
-      </FlexItem>
-    )}
-    <FlexItem flex={{ default: 'flex_1' }}>
-      {type === 'boolean' ? (
-        <FormSelect
-          id={id}
-          data-testid={valueTestId}
-          aria-label="Value"
-          value={text}
-          onChange={(_event, next) => onChange(type, next)}
-        >
-          <FormSelectOption value="true" label="true" />
-          <FormSelectOption value="false" label="false" />
-        </FormSelect>
-      ) : (
-        <TextInput
-          id={id}
-          data-testid={valueTestId}
-          aria-label="Value"
-          type={type === 'integer' ? 'number' : 'text'}
-          value={text}
-          onChange={(_event, next) => onChange(type, next)}
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus={focusOnMount}
-        />
+}) => {
+  const choices = type === 'boolean' ? ['true', 'false'] : allowedValues;
+  return (
+    <Flex
+      gap={{ default: 'gapSm' }}
+      flexWrap={{ default: 'nowrap' }}
+      alignItems={{ default: 'alignItemsCenter' }}
+    >
+      {canChooseType && (
+        <FlexItem>
+          <FormSelect
+            id={`${id}-type`}
+            data-testid={`${valueTestId}-type`}
+            aria-label="Value type"
+            value={type}
+            onChange={(_event, next) =>
+              onChange(
+                next as SettingType,
+                emptySettingText(next as SettingType),
+              )
+            }
+          >
+            {SETTING_TYPES.map((option) => (
+              <FormSelectOption
+                key={option.type}
+                value={option.type}
+                label={option.label}
+              />
+            ))}
+          </FormSelect>
+        </FlexItem>
       )}
-    </FlexItem>
-  </Flex>
-);
+      <FlexItem flex={{ default: 'flex_1' }}>
+        {choices ? (
+          <FormSelect
+            id={id}
+            data-testid={valueTestId}
+            aria-label="Value"
+            value={text}
+            onChange={(_event, next) => onChange(type, next)}
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus={focusOnMount}
+          >
+            {/* A value set some other way is shown as it is. */}
+            {[...new Set([...choices, ...(text ? [text] : [])])].map(
+              (choice) => (
+                <FormSelectOption key={choice} value={choice} label={choice} />
+              ),
+            )}
+          </FormSelect>
+        ) : (
+          <TextInput
+            id={id}
+            data-testid={valueTestId}
+            aria-label="Value"
+            type={type === 'integer' ? 'number' : 'text'}
+            value={text}
+            onChange={(_event, next) => onChange(type, next)}
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus={focusOnMount}
+          />
+        )}
+      </FlexItem>
+    </Flex>
+  );
+};
 
 export default SettingValueField;

@@ -61,6 +61,12 @@ const renderModal = () =>
 const type = (testId: string, value: string) =>
   fireEvent.change(screen.getByTestId(testId), { target: { value } });
 
+const addLabel = (index: number, key: string, value: string) => {
+  fireEvent.click(screen.getByTestId('from-template-label-add'));
+  type(`from-template-label-key-${index}`, key);
+  type(`from-template-label-value-${index}`, value);
+};
+
 const submit = () =>
   fireEvent.click(screen.getByTestId('create-from-template-submit'));
 
@@ -98,7 +104,8 @@ describe('CreateSandboxFromTemplateModal', () => {
 
   it('sends the labels and annotations of the sandbox', () => {
     renderModal();
-    type('from-template-labels-input', 'team=ml, kind=agent');
+    addLabel(0, 'team', 'ml');
+    addLabel(1, 'kind', 'agent');
     fireEvent.click(screen.getByTestId('from-template-annotation-add'));
     type('from-template-annotation-key-0', 'owner');
     type('from-template-annotation-value-0', 'ml-team');
@@ -121,9 +128,9 @@ describe('CreateSandboxFromTemplateModal', () => {
 
     fireEvent.click(screen.getByText('Name and labels'));
     expect(screen.getByTestId('from-template-name-input')).toBeVisible();
-    expect(
-      screen.getByText('Optional. Leave it empty to get a generated name.'),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('from-template-name-help')).toHaveTextContent(
+      'Leave it empty to get a generated name.',
+    );
   });
 
   // What the section holds is sent, so folding it would hide a value that
@@ -136,27 +143,68 @@ describe('CreateSandboxFromTemplateModal', () => {
     expect(screen.getByTestId('from-template-name-input')).toBeVisible();
 
     type('from-template-name-input', '');
-    type('from-template-labels-input', 'team=ml');
+    addLabel(0, 'team', 'ml');
     fireEvent.click(screen.getByText('Name and labels'));
-    expect(screen.getByTestId('from-template-labels-input')).toBeVisible();
+    expect(screen.getByTestId('from-template-label-key-0')).toBeVisible();
 
     // Emptied, and already folded by the reader, it folds.
-    type('from-template-labels-input', '');
+    fireEvent.click(screen.getByTestId('from-template-label-remove-0'));
     expect(screen.getByTestId('from-template-name-input')).not.toBeVisible();
   });
 
-  it('refuses labels that are not key=value pairs', () => {
+  it('refuses a label the gateway would refuse, in a section that stays open', () => {
     renderModal();
-    type('from-template-labels-input', 'team');
+    addLabel(0, 'team', 'machine learning');
 
     // Otherwise the form is blocked from a field nobody can see.
-    expect(screen.getByTestId('from-template-labels-input')).toBeVisible();
-    expect(
-      screen.getByText('Labels must be comma-separated key=value pairs'),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('from-template-label-value-0')).toBeVisible();
+    expect(screen.getByTestId('from-template-label-help')).toHaveTextContent(
+      'machine learning',
+    );
     expect(screen.getByTestId('create-from-template-submit')).toBeDisabled();
     submit();
     expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a name the gateway would refuse, and says why', () => {
+    renderModal();
+    type('from-template-name-input', 'My sandbox');
+    expect(screen.getByTestId('from-template-name-input')).toBeInvalid();
+    expect(screen.getByTestId('from-template-name-help')).toHaveTextContent(
+      'lowercase',
+    );
+    expect(screen.getByTestId('create-from-template-submit')).toBeDisabled();
+  });
+
+  it('picks the port of a service with its buttons', () => {
+    renderModal();
+    fireEvent.click(screen.getByText('Advanced options'));
+    fireEvent.click(screen.getByTestId('from-template-expose-add'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Increase Service port' }),
+    );
+    submit();
+    expect(sentRequest().serviceExposures).toEqual([{ targetPort: 8080 }]);
+  });
+
+  it('explains its fields beside their labels', () => {
+    renderModal();
+    fireEvent.click(screen.getByText('Name and labels'));
+    fireEvent.click(screen.getByText('Advanced options'));
+    for (const label of [
+      'Security policy',
+      'Providers',
+      'Name',
+      'Labels',
+      'Annotations',
+      'Command',
+      'Expose services',
+      'Proposal approval',
+    ]) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
   });
 
   it('sends the command and the services to expose, which a template does not hold', () => {

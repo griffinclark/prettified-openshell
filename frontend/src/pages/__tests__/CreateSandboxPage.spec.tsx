@@ -565,6 +565,67 @@ describe('CreateSandboxPage run and resources', () => {
     });
   });
 
+  it('takes resources from its buttons and unit lists alone', async () => {
+    renderPage();
+    goTo('Resources');
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    press('Increase CPU');
+    press('Increase Memory');
+    press('Increase GPUs');
+    reviewAndCreate();
+
+    expect(await sentRequest()).toMatchObject({
+      cpu: '1',
+      memory: '1Gi',
+      gpuCount: 1,
+    });
+  });
+
+  it('marks Basics for a name the gateway would refuse', () => {
+    renderPage();
+    type('sandbox-name-input', 'My agent');
+    expect(screen.getByTestId('sandbox-name-help')).toHaveTextContent(
+      'lowercase',
+    );
+    goTo('Review');
+    expect(
+      screen.getByText('Fix a field on the Basics step'),
+    ).toBeInTheDocument();
+  });
+
+  it('explains the fields of every step beside their labels', () => {
+    renderPage();
+    const explains = (...labels: string[]) => {
+      for (const label of labels) {
+        expect(
+          screen.getByRole('button', { name: `More about ${label}` }),
+        ).toBeInTheDocument();
+      }
+    };
+    explains('Name', 'Start from', 'Providers');
+    startFrom('A custom image');
+    explains('Image');
+    goTo('Files');
+    explains('Read-write paths', 'Read-only paths');
+    goTo('Run');
+    explains('Command', 'Expose services', 'Environment variables');
+    goTo('Resources');
+    fireEvent.click(
+      screen.getByText('Labels, annotations and platform options'),
+    );
+    explains(
+      'CPU',
+      'Memory',
+      'GPUs',
+      'Labels',
+      'Annotations',
+      'Log level',
+      'Runtime class',
+      'Driver config',
+    );
+  });
+
   it('opens the advanced options by itself around a value to correct', () => {
     renderPage();
     goTo('Resources');
@@ -740,7 +801,7 @@ describe('CreateSandboxPage: start from', () => {
     // What OpenShell's own default is, is behind the help icon.
     expect(screen.queryByText(/nvcr\.io/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('start-from-help'));
-    expect(screen.getByRole('dialog')).toHaveTextContent(
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'OpenShell uses nvcr.io/nvidia/base/ubuntu:24.04',
     );
     // No image field until a custom image is asked for.

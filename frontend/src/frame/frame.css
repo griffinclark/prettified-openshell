@@ -54,6 +54,20 @@
   --pf-t--global--border--radius--300: 12px;
 }
 
+/* PatternFly's dark theme greys out a button by making it lighter than the
+   ones that work: the days of a calendar that cannot be picked, and on an
+   empty number field the button beside the one that can be pressed. */
+:root.pf-v6-theme-dark {
+  --pf-t--global--background--color--disabled--default: var(--os-hover);
+  --pf-t--global--text--color--on-disabled: #6d7a7e;
+  --pf-t--global--icon--color--on-disabled: #6d7a7e;
+}
+
+/* As PatternFly has it, "2026" is cut off by the arrows of its own field. */
+:root .pf-v6-c-calendar-month {
+  --pf-v6-c-calendar-month__header-year--Width: 12ch;
+}
+
 html,
 body,
 #root {

@@ -26,7 +26,11 @@ import {
   useUpdateProvider,
 } from '../../api/providers';
 import { useAlerts } from '../../app/AlertContext';
+import { useI18n } from '../../i18n';
 import { useSlots } from '../../slots';
+import ExpiryInput from '../ExpiryInput';
+import Field from '../Field';
+import FieldHelp from '../FieldHelp';
 import KeyValueEditor from '../KeyValueEditor';
 import type {
   CredentialInputSlot,
@@ -38,6 +42,7 @@ import {
   credentialStorageKey,
   parseCredentialExpiry,
 } from '../../utils/providerCredentials';
+import { MAX_OBJECT_NAME, nameLengthError } from '../../utils/metadataRules';
 import {
   configChanges,
   configFromRows,
@@ -93,6 +98,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
   const isEdit = modeProps.mode === 'edit';
   const existingProvider = isEdit ? modeProps.provider : undefined;
 
+  const { t } = useI18n('fields');
   const slots = useSlots();
   const resolvedCredentialInput =
     renderCredentialInput ?? slots.credentialInput;
@@ -334,6 +340,9 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
   };
 
   const testIdPrefix = isEdit ? 'edit' : 'create';
+  const nameProblem = isEdit
+    ? undefined
+    : nameLengthError(name, MAX_OBJECT_NAME);
 
   return (
     <Modal
@@ -391,24 +400,30 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
             )}
             {!isEdit && (
               <>
-                <FormGroup label="Name" isRequired fieldId="provider-name">
+                <Field
+                  id="provider-name"
+                  label={t('provider.name.label')}
+                  help={t('provider.name.help')}
+                  hint={t('provider.name.hint')}
+                  error={nameProblem}
+                  isRequired
+                >
                   <TextInput
                     id="provider-name"
                     data-testid="provider-name-input"
                     isRequired
                     value={name}
                     onChange={(_event, value) => setName(value)}
+                    validated={nameProblem ? 'error' : 'default'}
                   />
-                  <FormHelperText>
-                    <HelperText>
-                      <HelperTextItem>
-                        Choosing a type fills in a name that is free in this
-                        workspace. It can be changed.
-                      </HelperTextItem>
-                    </HelperText>
-                  </FormHelperText>
-                </FormGroup>
-                <FormGroup label="Type" isRequired fieldId="provider-type">
+                </Field>
+                <Field
+                  id="provider-type"
+                  label={t('provider.type.label')}
+                  help={t('provider.type.help')}
+                  hint={selectedProfile?.description}
+                  isRequired
+                >
                   <FormSelect
                     id="provider-type"
                     data-testid="provider-type-select"
@@ -432,16 +447,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                       />
                     ))}
                   </FormSelect>
-                  {selectedProfile?.description && (
-                    <FormHelperText>
-                      <HelperText>
-                        <HelperTextItem>
-                          {selectedProfile.description}
-                        </HelperTextItem>
-                      </HelperText>
-                    </FormHelperText>
-                  )}
-                </FormGroup>
+                </Field>
                 {offersRuntimeCredentials && (
                   <FormGroup fieldId="provider-runtime-credentials">
                     <Checkbox
@@ -479,6 +485,13 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
               <React.Fragment key={field.id}>
                 <FormGroup
                   label={field.id}
+                  labelHelp={
+                    isRefreshManaged(field) ? undefined : (
+                      <FieldHelp label={field.id}>
+                        {t('provider.credential')}
+                      </FieldHelp>
+                    )
+                  }
                   isRequired={needsValue(field)}
                   fieldId={`${testIdPrefix}-credential-${field.id}`}
                 >
@@ -545,6 +558,11 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                 {field.keys.length > 1 && !isRefreshManaged(field) && (
                   <FormGroup
                     label={`Store ${field.id} as`}
+                    labelHelp={
+                      <FieldHelp label={`Store ${field.id} as`}>
+                        {t('provider.storeAs')}
+                      </FieldHelp>
+                    }
                     fieldId={`${testIdPrefix}-credential-${field.id}-key`}
                   >
                     <FormSelect
@@ -579,43 +597,38 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                   </FormGroup>
                 )}
                 {takesExpiry(field) && (
-                  <FormGroup
+                  <Field
+                    id={`credential-expires-${field.id}`}
                     label={`${field.id} expiry`}
-                    fieldId={`credential-expires-${field.id}`}
+                    help={t('provider.expiry.help')}
+                    hint={t('provider.expiry.hint')}
+                    error={
+                      expiryInvalid(field)
+                        ? t('provider.expiry.invalid')
+                        : undefined
+                    }
                   >
-                    <TextInput
+                    <ExpiryInput
                       id={`credential-expires-${field.id}`}
+                      label={`${field.id} expiry`}
                       value={expiryValues[field.id] ?? ''}
-                      validated={expiryInvalid(field) ? 'error' : 'default'}
-                      onChange={(_event, value) =>
-                        setExpiryValues((c) => ({
-                          ...c,
-                          [field.id]: value,
-                        }))
+                      onChange={(value) =>
+                        setExpiryValues((c) => ({ ...c, [field.id]: value }))
                       }
-                      placeholder="2030-01-01T00:00:00Z or epoch ms (optional)"
+                      isInvalid={expiryInvalid(field)}
+                      placeholder="2030-01-01T00:00:00Z"
                     />
-                    <FormHelperText>
-                      <HelperText>
-                        {expiryInvalid(field) ? (
-                          <HelperTextItem variant="error">
-                            Enter a future date such as 2030-01-01T00:00:00Z, or
-                            a future time in epoch milliseconds.
-                          </HelperTextItem>
-                        ) : (
-                          <HelperTextItem>
-                            When this credential expires. Leave empty to keep
-                            the current value.
-                          </HelperTextItem>
-                        )}
-                      </HelperText>
-                    </FormHelperText>
-                  </FormGroup>
+                  </Field>
                 )}
               </React.Fragment>
             ))}
             <FormGroup
-              label="Configuration"
+              label={t('provider.config.label')}
+              labelHelp={
+                <FieldHelp label={t('provider.config.label')}>
+                  {t('provider.config.help')}
+                </FieldHelp>
+              }
               fieldId={`${testIdPrefix}-provider-config`}
               role="group"
             >
@@ -626,6 +639,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
                   isEdit ? 'edit-provider-config' : 'provider-config'
                 }
                 addLabel="Add config entry"
+                itemLabel="Config entry"
               />
               <FormHelperText>
                 <HelperText>
@@ -655,6 +669,7 @@ const ProviderForm: React.FC<ProviderFormModalProps> = ({
           onClick={submit}
           isDisabled={
             (!isEdit && (!name || !selectedProfile || requiredMissing)) ||
+            Boolean(nameProblem) ||
             nothingToSave ||
             anyExpiryInvalid ||
             mutation.isPending

@@ -34,6 +34,13 @@ const fillRequired = () => {
   type('template-image-input', 'base');
 };
 
+// Adds a row to one of the form's lists of names and values.
+const addRow = (prefix: string, index: number, key: string, value: string) => {
+  fireEvent.click(screen.getByTestId(`${prefix}-add`));
+  type(`${prefix}-key-${index}`, key);
+  type(`${prefix}-value-${index}`, value);
+};
+
 const submit = () =>
   fireEvent.click(screen.getByTestId('create-template-submit'));
 
@@ -92,7 +99,7 @@ describe('CreateTemplateModal', () => {
     });
   });
 
-  it.each(['30', '0s', '1.5m', '5d'])(
+  it.each(['0', '0s', '1.5m', '5d', 'soon'])(
     'refuses %p as the time to be ready within',
     (text) => {
       renderModal();
@@ -107,6 +114,18 @@ describe('CreateTemplateModal', () => {
       expect(mockMutate).not.toHaveBeenCalled();
     },
   );
+
+  it('says that one half of the service level does nothing alone', () => {
+    renderModal();
+    const note = () => screen.getByTestId('template-startup-help');
+    expect(note()).toHaveTextContent('Set both');
+    type('template-ready-within-input', '30');
+    expect(note()).toHaveTextContent('Add a max burst');
+    type('template-max-burst-input', '2');
+    expect(note()).toHaveTextContent('Set both');
+    type('template-ready-within-input', '');
+    expect(note()).toHaveTextContent('Add a ready within time');
+  });
 
   it.each(['0', '-1', '2.5', 'many'])('refuses %p as a burst', (text) => {
     renderModal();
@@ -158,11 +177,11 @@ describe('CreateTemplateModal', () => {
   it('still sends the workload it always sent', () => {
     renderModal();
     fillRequired();
-    type('template-env-input', 'HARNESS=claude');
+    addRow('template-env', 0, 'HARNESS', 'claude');
     type('template-cpu-input', '500m');
     type('template-memory-input', '512Mi');
     type('template-gpu-input', '1');
-    type('template-labels-input', 'team=ml');
+    addRow('template-label', 0, 'team', 'ml');
     submit();
 
     const request = sentRequest();
@@ -172,5 +191,95 @@ describe('CreateTemplateModal', () => {
       environment: { HARNESS: 'claude' },
       resources: { cpu: '500m', memory: '512Mi', gpu: { count: 1 } },
     });
+  });
+
+  it('is filled in with its buttons and lists alone', () => {
+    renderModal();
+    fillRequired();
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    press('Increase CPU');
+    press('Increase CPU');
+    fireEvent.change(screen.getByTestId('template-memory-input-unit'), {
+      target: { value: 'Mi' },
+    });
+    press('Increase Memory');
+    press('Increase GPUs');
+    fireEvent.click(screen.getByText('Advanced options'));
+    fireEvent.change(screen.getByTestId('template-ready-within-input-unit'), {
+      target: { value: 'm' },
+    });
+    press('Increase Ready within');
+    press('Increase Max burst');
+    submit();
+
+    const { spec } = sentRequest();
+    expect(spec.workload?.resources).toEqual({
+      cpu: '2',
+      memory: '256Mi',
+      gpu: { count: 1 },
+    });
+    expect(spec.desiredServiceLevel).toEqual({
+      startup: { readyWithinMs: 60_000, maxBurst: 1 },
+    });
+  });
+
+  it.each([
+    ['template-name-input', 'Claude Harness', 'template-name-help'],
+    ['template-image-input', 'my image', 'template-image-help'],
+    ['template-cpu-input', '-2', 'template-cpu-help'],
+    ['template-memory-input', '1.5Gi', 'template-memory-help'],
+    ['template-gpu-input', '0', 'template-gpu-help'],
+  ])('points out what is wrong in %s', (field, text, help) => {
+    renderModal();
+    fillRequired();
+    expect(screen.getByTestId('create-template-submit')).toBeEnabled();
+    const before = screen.getByTestId(help).textContent;
+    type(field, text);
+
+    expect(screen.getByTestId(field)).toHaveValue(text);
+    expect(screen.getByTestId(field)).toBeInvalid();
+    expect(screen.getByTestId(help)).not.toHaveTextContent(before as string);
+    expect(screen.getByTestId('create-template-submit')).toBeDisabled();
+  });
+
+  it('refuses a variable and a label the gateway would refuse', () => {
+    renderModal();
+    fillRequired();
+    addRow('template-env', 0, 'OPENSHELL_X', '1');
+    expect(screen.getByTestId('template-env-help')).toHaveTextContent(
+      'reserved',
+    );
+    expect(screen.getByTestId('create-template-submit')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('template-env-remove-0'));
+    expect(screen.getByTestId('create-template-submit')).toBeEnabled();
+
+    addRow('template-label', 0, 'team', 'machine learning');
+    expect(screen.getByTestId('template-label-help')).toHaveTextContent(
+      'machine learning',
+    );
+    expect(screen.getByTestId('create-template-submit')).toBeDisabled();
+  });
+
+  it('explains every field beside its label', () => {
+    renderModal();
+    fireEvent.click(screen.getByText('Advanced options'));
+    for (const label of [
+      'Name',
+      'Image',
+      'Environment variables',
+      'CPU',
+      'Memory',
+      'GPUs',
+      'Labels',
+      'Annotations',
+      'Ready within',
+      'Max burst',
+      'Driver config',
+    ]) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
   });
 });

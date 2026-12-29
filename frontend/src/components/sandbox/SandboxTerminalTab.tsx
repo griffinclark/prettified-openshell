@@ -19,7 +19,10 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 import { TAB_CONTENT_HEIGHT } from '../../constants';
-import KeyValueEditor from '../KeyValueEditor';
+import { useI18n } from '../../i18n';
+import Field from '../Field';
+import FieldHelp from '../FieldHelp';
+import MetadataField from '../MetadataField';
 import { isUnsplitCommand, parseCommand } from '../../utils/sandboxOptions';
 import {
   DEFAULT_TERMINAL_SESSION_OPTIONS,
@@ -109,6 +112,8 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace, sandboxName]);
 
+  const { t } = useI18n('fields');
+
   const startSession = () => {
     const { message, error: startError } = terminalStartMessage(options);
     if (startError) {
@@ -137,7 +142,15 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
               startSession();
             }}
           >
-            <FormGroup label="Command" fieldId="terminal-command">
+            <FormGroup
+              label="Command"
+              labelHelp={
+                <FieldHelp label="Command">
+                  {t('terminal.command.help')}
+                </FieldHelp>
+              }
+              fieldId="terminal-command"
+            >
               <TextArea
                 id="terminal-command"
                 data-testid="terminal-command-input"
@@ -170,7 +183,12 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
                 </HelperText>
               </FormHelperText>
             </FormGroup>
-            <FormGroup label="Working directory" fieldId="terminal-workdir">
+            <Field
+              id="terminal-workdir"
+              label={t('terminal.workdir.label')}
+              help={t('terminal.workdir.help')}
+              hint={t('terminal.workdir.hint')}
+            >
               <TextInput
                 id="terminal-workdir"
                 data-testid="terminal-workdir-input"
@@ -178,36 +196,19 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
                 onChange={(_event, value) =>
                   setOptions({ ...options, workdir: value })
                 }
+                placeholder={t('terminal.workdir.placeholder')}
               />
-            </FormGroup>
-            <FormGroup
-              label="Environment variables"
-              fieldId="terminal-env"
-              role="group"
-            >
-              <KeyValueEditor
-                rows={options.environmentRows}
-                onChange={(rows) =>
-                  setOptions({ ...options, environmentRows: rows })
-                }
-                keyPlaceholder="NAME"
-                valuePlaceholder="value"
-                testIdPrefix="terminal-env"
-                itemLabel="Environment variable"
-                addLabel="Add variable"
-              />
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem
-                    variant={optionsError ? 'error' : 'default'}
-                    data-testid="terminal-env-help"
-                  >
-                    {optionsError ??
-                      'For this session only. Not for API keys or tokens: attach a provider to the sandbox instead.'}
-                  </HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            </FormGroup>
+            </Field>
+            <MetadataField
+              kind="environment"
+              idPrefix="terminal-env"
+              rows={options.environmentRows}
+              onChange={(rows) =>
+                setOptions({ ...options, environmentRows: rows })
+              }
+              hint={t('terminal.environmentHint')}
+              error={optionsError ?? undefined}
+            />
             <FormGroup fieldId="terminal-no-login-shell">
               <Checkbox
                 id="terminal-no-login-shell"

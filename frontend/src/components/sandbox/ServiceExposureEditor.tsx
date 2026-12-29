@@ -7,7 +7,9 @@ import {
   TextInput,
 } from '@patternfly/react-core';
 
+import { useI18n } from '../../i18n';
 import type { ServiceExposureRow } from '../../utils/sandboxOptions';
+import PortInput from '../PortInput';
 
 type ServiceExposureEditorProps = {
   rows: ServiceExposureRow[];
@@ -23,6 +25,7 @@ const ServiceExposureEditor: React.FC<ServiceExposureEditorProps> = ({
   onChange,
   testIdPrefix = 'expose',
 }) => {
+  const { t } = useI18n('fields');
   const updateRow = (
     index: number,
     field: keyof ServiceExposureRow,
@@ -40,7 +43,7 @@ const ServiceExposureEditor: React.FC<ServiceExposureEditorProps> = ({
           {rows.map((row, index) => (
             <StackItem key={index}>
               <Grid hasGutter>
-                <GridItem span={6}>
+                <GridItem span={12} sm={5}>
                   <TextInput
                     id={`${testIdPrefix}-service-${index}`}
                     data-testid={`${testIdPrefix}-service-${index}`}
@@ -52,19 +55,18 @@ const ServiceExposureEditor: React.FC<ServiceExposureEditorProps> = ({
                     aria-label="Service name"
                   />
                 </GridItem>
-                <GridItem span={4}>
-                  <TextInput
+                <GridItem span={8} sm={5}>
+                  <PortInput
                     id={`${testIdPrefix}-port-${index}`}
                     data-testid={`${testIdPrefix}-port-${index}`}
+                    label={t('service.rowPort')}
+                    aria-label={t('service.rowPort')}
                     value={row.port}
-                    onChange={(_event, value) =>
-                      updateRow(index, 'port', value)
-                    }
-                    placeholder="Port (e.g. 8080)"
-                    aria-label="Service port"
+                    onChange={(value) => updateRow(index, 'port', value)}
+                    placeholder="8080"
                   />
                 </GridItem>
-                <GridItem span={2}>
+                <GridItem span={4} sm={2}>
                   <Button
                     variant="link"
                     onClick={() => onChange(rows.filter((_, i) => i !== index))}

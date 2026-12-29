@@ -18,6 +18,10 @@ import {
 
 import { endpointSummary, hasAllowBase, isValidL7Path } from './utils';
 import type { L7RuleKind } from './utils';
+import { useI18n } from '../../i18n';
+import Field from '../Field';
+import FieldHelp from '../FieldHelp';
+import SuggestInput from '../SuggestInput';
 import type { NetworkEndpoint, NetworkPolicyRule } from '../../types';
 
 type AddL7RuleModalProps = {
@@ -29,6 +33,19 @@ type AddL7RuleModalProps = {
   isPending: boolean;
   error?: string;
 };
+
+// What a rule can name. The field takes any other method too.
+const METHODS = [
+  'GET',
+  'HEAD',
+  'OPTIONS',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  '*',
+  'WEBSOCKET_TEXT',
+];
 
 // Appends one allow or deny rule to an endpoint
 // (`openshell policy update --add-allow|--add-deny`). The request names the
@@ -43,6 +60,7 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
   isPending,
   error,
 }) => {
+  const { t } = useI18n('fields');
   const [kind, setKind] = useState<L7RuleKind>('allow');
   const [method, setMethod] = useState('GET');
   const [path, setPath] = useState('');
@@ -84,7 +102,15 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
           </Alert>
         )}
         <Form>
-          <FormGroup role="radiogroup" label="Rule" fieldId="l7-kind" isInline>
+          <FormGroup
+            role="radiogroup"
+            label="Rule"
+            labelHelp={
+              <FieldHelp label="Rule">{t('requestRule.kind.help')}</FieldHelp>
+            }
+            fieldId="l7-kind"
+            isInline
+          >
             <Radio
               id="l7-kind-allow"
               name="l7-kind"
@@ -113,25 +139,36 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
               </FormHelperText>
             )}
           </FormGroup>
-          <FormGroup label="Method" isRequired fieldId="l7-method">
-            <TextInput
+          <Field
+            id="l7-method"
+            label={t('requestRule.method.label')}
+            help={t('requestRule.method.help')}
+            hint={t('requestRule.method.hint')}
+            error={methodInvalid ? t('requestRule.method.invalid') : undefined}
+            isRequired
+          >
+            <SuggestInput
               id="l7-method"
               data-testid="l7-method-input"
-              isRequired
+              label={t('requestRule.method.label')}
+              options={METHODS.map((value) => ({
+                value,
+                description: t(`requestRule.method.choices.${value}`),
+              }))}
               value={method}
-              validated={methodInvalid ? 'error' : 'default'}
-              onChange={(_event, value) => setMethod(value)}
+              onChange={setMethod}
+              isInvalid={methodInvalid}
+              isRequired
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  An HTTP method such as GET or POST, or WEBSOCKET_TEXT on a
-                  WebSocket endpoint. Sent in upper case.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup label="Path" isRequired fieldId="l7-path">
+          </Field>
+          <Field
+            id="l7-path"
+            label={t('requestRule.path.label')}
+            help={t('requestRule.path.help')}
+            hint={t('requestRule.path.hint')}
+            error={pathInvalid ? t('requestRule.path.hint') : undefined}
+            isRequired
+          >
             <TextInput
               id="l7-path"
               data-testid="l7-path-input"
@@ -141,14 +178,7 @@ const AddL7RuleModal: React.FC<AddL7RuleModalProps> = ({
               onChange={(_event, value) => setPath(value)}
               placeholder="/v1/messages/**"
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem variant={pathInvalid ? 'error' : 'default'}>
-                  A path glob that starts with /, or ** for every path.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
+          </Field>
         </Form>
         {error && (
           <Alert

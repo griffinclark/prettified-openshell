@@ -5,18 +5,13 @@ import {
   Checkbox,
   ExpandableSection,
   Form,
-  FormGroup,
-  FormHelperText,
   FormSection,
   FormSelect,
   FormSelectOption,
-  HelperText,
-  HelperTextItem,
   Modal,
   ModalBody,
   ModalFooter,
   ModalHeader,
-  TextInput,
 } from '@patternfly/react-core';
 
 import { useProviders } from '../api/providers';
@@ -24,15 +19,22 @@ import { useApplyApprovalMode } from '../api/sandboxSettings';
 import { useCreateSandboxFromTemplate } from '../api/templates';
 import { useAlerts } from '../app/AlertContext';
 import { useI18n } from '../i18n';
-import { parseLabels } from '../hooks/useCreateSandboxForm';
 import { usePolicyText } from '../hooks/usePolicyText';
 import { useSandboxLaunchOptions } from '../hooks/useSandboxLaunchOptions';
-import KeyValueEditor from './KeyValueEditor';
+import Field from './Field';
+import MetadataField from './MetadataField';
 import { policyTemplates } from './policy/policyTemplates';
 import PolicyTextField from './policy/PolicyTextField';
 import ApprovalModeFailureAlert from './sandbox/ApprovalModeFailureAlert';
 import SandboxLaunchFields from './sandbox/SandboxLaunchFields';
-import { rowsToRecord, type KeyValueRow } from '../utils/sandboxOptions';
+import SandboxNameField from './sandbox/SandboxNameField';
+import {
+  MAX_ROUTABLE_NAME,
+  nameError,
+  readAnnotations,
+  readLabels,
+} from '../utils/metadataRules';
+import type { KeyValueRow } from '../utils/sandboxOptions';
 
 const POLICY_REQUIRED =
   'A policy is required. Choose a preset, paste a policy, or load one from a file.';
@@ -48,7 +50,8 @@ const CreateSandboxFromTemplateModal: React.FC<
   CreateSandboxFromTemplateModalProps
 > = ({ workspace, templateName, isOpen, onClose }) => {
   const { t } = useI18n('sandboxes');
-  const providers = useProviders(workspace);
+  const { t: tFields } = useI18n('fields');
+  const providerList = useProviders(workspace).data ?? [];
   const createFromTemplate = useCreateSandboxFromTemplate(workspace);
   const { addSuccess } = useAlerts();
   const [name, setName] = useState('');
@@ -63,7 +66,7 @@ const CreateSandboxFromTemplateModal: React.FC<
   // What a template does not hold and the sandbox can still be given: its own
   // labels and annotations, its main command, the services to expose and the
   // approval mode. The workload stays the template's.
-  const [labelsText, setLabelsText] = useState('');
+  const [labelRows, setLabelRows] = useState<KeyValueRow[]>([]);
   const [isGeneratedExpanded, setGeneratedExpanded] = useState(false);
   const [annotationRows, setAnnotationRows] = useState<KeyValueRow[]>([]);
   const [isAdvancedExpanded, setAdvancedExpanded] = useState(false);
@@ -79,18 +82,20 @@ const CreateSandboxFromTemplateModal: React.FC<
       policyTemplates.find((candidate) => candidate.id === policyTemplateId),
     [policyTemplateId],
   );
-  const labels = parseLabels(labelsText);
+  const { record: labels, error: labelsError } = readLabels(labelRows);
+  const hasOptionalError =
+    Boolean(labelsError) || Boolean(nameError(name, MAX_ROUTABLE_NAME));
   // A field of the folded section that holds a value keeps the section
   // open: whatever it holds is sent, so it is never sent out of sight.
-  const hasOptionalValues = name !== '' || labelsText !== '';
+  const hasOptionalValues = name !== '' || labelRows.length > 0;
   const { record: annotations, error: annotationsError } =
-    rowsToRecord(annotationRows);
+    readAnnotations(annotationRows);
   // The section opens by itself around a field that needs correcting.
   const hasAdvancedError = Boolean(annotationsError) || !launch.isValid;
   const isValid =
     !policyError &&
     Boolean(parsedPolicy) &&
-    labels !== null &&
+    !hasOptionalError &&
     !hasAdvancedError;
 
   const applyPolicyTemplate = (id: string) => {
@@ -113,7 +118,7 @@ const CreateSandboxFromTemplateModal: React.FC<
     setName('');
     setSelectedProviders([]);
     setPolicyExpanded(false);
-    setLabelsText('');
+    setLabelRows([]);
     setGeneratedExpanded(false);
     setAnnotationRows([]);
     setAdvancedExpanded(false);
@@ -129,7 +134,7 @@ const CreateSandboxFromTemplateModal: React.FC<
   };
 
   const submit = () => {
-    if (!isValid || !parsedPolicy || labels === null) {
+    if (!isValid || !parsedPolicy) {
       return;
     }
     const mode = launch.approvalMode;
@@ -207,10 +212,12 @@ const CreateSandboxFromTemplateModal: React.FC<
             submit();
           }}
         >
-          <FormGroup
+          <Field
+            id="from-template-policy-template"
             label="Security policy"
+            help={tFields('sandbox.policyHelp')}
+            hint={activeTemplate?.description}
             isRequired
-            fieldId="from-template-policy-template"
           >
             <FormSelect
               id="from-template-policy-template"
@@ -226,14 +233,7 @@ const CreateSandboxFromTemplateModal: React.FC<
                 />
               ))}
             </FormSelect>
-            {activeTemplate && (
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem>{activeTemplate.description}</HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            )}
-          </FormGroup>
+          </Field>
           <ExpandableSection
             toggleText="Customize policy (advanced)"
             isExpanded={isPolicyExpanded || Boolean(policyError)}
@@ -248,82 +248,54 @@ const CreateSandboxFromTemplateModal: React.FC<
               error={policyError}
             />
           </ExpandableSection>
-          <FormGroup
+          <Field
+            id="from-template-providers"
             label="Providers"
-            fieldId="from-template-providers"
+            help={tFields('sandbox.providersHelp')}
+            hint={
+              providerList.length === 0
+                ? 'No providers in this workspace yet'
+                : undefined
+            }
             role="group"
           >
-            {(providers.data ?? []).length === 0 ? (
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem>
-                    No providers in this workspace yet
-                  </HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            ) : (
-              (providers.data ?? []).map((provider) => (
-                <Checkbox
-                  key={provider.metadata.name}
-                  id={`from-template-provider-${provider.metadata.name}`}
-                  data-testid={`from-template-provider-${provider.metadata.name}`}
-                  label={`${provider.metadata.name} (${provider.type})`}
-                  isChecked={selectedProviders.includes(provider.metadata.name)}
-                  onChange={(_event, checked) =>
-                    toggleProvider(provider.metadata.name, checked)
-                  }
-                />
-              ))
-            )}
-          </FormGroup>
+            {providerList.map((provider) => (
+              <Checkbox
+                key={provider.metadata.name}
+                id={`from-template-provider-${provider.metadata.name}`}
+                data-testid={`from-template-provider-${provider.metadata.name}`}
+                label={`${provider.metadata.name} (${provider.type})`}
+                isChecked={selectedProviders.includes(provider.metadata.name)}
+                onChange={(_event, checked) =>
+                  toggleProvider(provider.metadata.name, checked)
+                }
+              />
+            ))}
+          </Field>
           {/* Optional fields, folded away as in the Create sandbox form.
               Only the name is generated when left empty. The section opens
               by itself around a field that needs correcting, and stays open
               while any of its fields holds a value. */}
           <ExpandableSection
             toggleText={t('create.optionalSectionFromTemplate')}
-            isExpanded={
-              isGeneratedExpanded || labels === null || hasOptionalValues
-            }
+            isExpanded={isGeneratedExpanded || hasOptionalValues}
             onToggle={(_event, expanded) => setGeneratedExpanded(expanded)}
             data-testid="from-template-generated-expand"
           >
             <FormSection>
-              <FormGroup label="Name" fieldId="from-template-name">
-                <TextInput
-                  id="from-template-name"
-                  data-testid="from-template-name-input"
-                  value={name}
-                  onChange={(_event, value) => setName(value)}
-                  placeholder="Leave empty for a generated name"
-                />
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem>{t('create.nameHelper')}</HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
-              <FormGroup label="Labels" fieldId="from-template-labels">
-                <TextInput
-                  id="from-template-labels"
-                  data-testid="from-template-labels-input"
-                  value={labelsText}
-                  onChange={(_event, value) => setLabelsText(value)}
-                  placeholder="team=ml, kind=agent"
-                  validated={labels === null ? 'error' : 'default'}
-                />
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem
-                      variant={labels === null ? 'error' : 'default'}
-                    >
-                      {labels === null
-                        ? 'Labels must be comma-separated key=value pairs'
-                        : 'Optional comma-separated key=value pairs, used for filtering'}
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
+              <SandboxNameField
+                idPrefix="from-template"
+                value={name}
+                onChange={setName}
+              />
+              <MetadataField
+                kind="labels"
+                idPrefix="from-template-label"
+                rows={labelRows}
+                onChange={setLabelRows}
+                hint={tFields('sandbox.labelsHint')}
+                error={labelsError}
+              />
             </FormSection>
           </ExpandableSection>
           <ExpandableSection
@@ -333,30 +305,14 @@ const CreateSandboxFromTemplateModal: React.FC<
             data-testid="from-template-advanced-expand"
           >
             <FormSection>
-              <FormGroup
-                label="Annotations"
-                fieldId="from-template-annotations"
-                role="group"
-              >
-                <KeyValueEditor
-                  rows={annotationRows}
-                  onChange={setAnnotationRows}
-                  testIdPrefix="from-template-annotation"
-                  addLabel="Add annotation"
-                  itemLabel="Annotation"
-                />
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem
-                      variant={annotationsError ? 'error' : 'default'}
-                      data-testid="from-template-annotations-help"
-                    >
-                      {annotationsError ??
-                        'Metadata kept with the sandbox. Unlike labels, annotations cannot be filtered on.'}
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              </FormGroup>
+              <MetadataField
+                kind="annotations"
+                idPrefix="from-template-annotation"
+                rows={annotationRows}
+                onChange={setAnnotationRows}
+                hint={tFields('annotations.hint')}
+                error={annotationsError}
+              />
               <SandboxLaunchFields
                 workspace={workspace}
                 options={launch}

@@ -21,6 +21,8 @@ import { Link } from 'react-router-dom';
 import { useProviderProfiles, useProviders } from '../../api/providers';
 import type { CreateSandboxForm } from '../../hooks/useCreateSandboxForm';
 import { profileForProvider } from '../../utils/providerProfiles';
+import { useI18n } from '../../i18n';
+import Field from '../Field';
 import FieldHelp from '../FieldHelp';
 import ListInput from '../ListInput';
 import ProviderSelect from '../sandbox/ProviderSelect';
@@ -344,10 +346,15 @@ export const AccessField: React.FC<FieldProps> = ({ workspace, form }) => {
 };
 
 export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
+  const { t } = useI18n('fields');
   const invalid = form.hasFilesError;
   return (
     <>
-      <FormGroup label="Read-write paths" fieldId="sandbox-fs-rw">
+      <Field
+        id="sandbox-fs-rw"
+        label="Read-write paths"
+        help={t('sandbox.readWriteHelp')}
+      >
         <ListInput
           id="sandbox-fs-rw"
           data-testid="sandbox-fs-rw"
@@ -359,8 +366,15 @@ export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
           isDisabled={!form.canEditPolicy}
           isClearable={false}
         />
-      </FormGroup>
-      <FormGroup label="Read-only paths" fieldId="sandbox-fs-ro">
+      </Field>
+      <Field
+        id="sandbox-fs-ro"
+        label="Read-only paths"
+        help={t('sandbox.readOnlyHelp')}
+        hint={`Paths not listed can't be read.${form.policy.filesystem?.includeWorkdir ? ' The working directory is also writable.' : ''} You can't change these after the sandbox is created.`}
+        hintTestId="sandbox-fs-help"
+        error={invalid ? 'Enter a full path, starting with /.' : undefined}
+      >
         <ListInput
           id="sandbox-fs-ro"
           data-testid="sandbox-fs-ro"
@@ -372,19 +386,7 @@ export const FilesField: React.FC<Pick<FieldProps, 'form'>> = ({ form }) => {
           isDisabled={!form.canEditPolicy}
           isClearable={false}
         />
-        <FormHelperText>
-          <HelperText>
-            <HelperTextItem
-              variant={invalid ? 'error' : 'default'}
-              data-testid="sandbox-fs-help"
-            >
-              {invalid
-                ? 'Enter a full path, starting with /.'
-                : `Paths not listed can't be read.${form.policy.filesystem?.includeWorkdir ? ' The working directory is also writable.' : ''} You can't change these after the sandbox is created.`}
-            </HelperTextItem>
-          </HelperText>
-        </FormHelperText>
-      </FormGroup>
+      </Field>
     </>
   );
 };

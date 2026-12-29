@@ -9,12 +9,11 @@ import {
   DescriptionListDescription,
   DescriptionListGroup,
   DescriptionListTerm,
-  FormGroup,
   Stack,
   StackItem,
-  TextInput,
 } from '@patternfly/react-core';
 
+import { useI18n } from '../i18n';
 import {
   DEFAULT_FORWARD_PORT,
   LOCAL_PATH_PLACEHOLDER,
@@ -23,6 +22,9 @@ import {
   cliPort,
   sandboxCliCommands,
 } from '../utils/cliCommands';
+import { MAX_PORT } from '../utils/quantities';
+import Field from './Field';
+import PortInput from './PortInput';
 
 type ConnectCardProps = {
   sandboxName: string;
@@ -66,6 +68,7 @@ const ConnectCard: React.FC<ConnectCardProps> = ({
   sandboxName,
   workspace,
 }) => {
+  const { t } = useI18n('fields');
   const [port, setPort] = useState(DEFAULT_FORWARD_PORT);
   const commands = sandboxCliCommands({ workspace, sandboxName }, port);
   // Not a port: the forward commands show a placeholder until it is one.
@@ -153,16 +156,27 @@ const ConnectCard: React.FC<ConnectCardProps> = ({
                 <DescriptionListDescription>
                   <Stack hasGutter>
                     <StackItem>
-                      <FormGroup label="Port" fieldId="connect-forward-port">
-                        <TextInput
+                      <Field
+                        id="connect-forward-port"
+                        label={t('forwardPort.label')}
+                        help={t('forwardPort.help')}
+                        hint={t('forwardPort.hint')}
+                        error={
+                          needsPort
+                            ? t('forwardPort.invalid', { max: MAX_PORT })
+                            : undefined
+                        }
+                      >
+                        <PortInput
                           id="connect-forward-port"
                           data-testid="connect-forward-port"
-                          type="number"
+                          label={t('forwardPort.label')}
                           value={port}
-                          onChange={(_event, value) => setPort(value)}
-                          validated={needsPort ? 'error' : 'default'}
+                          onChange={setPort}
+                          isInvalid={needsPort}
+                          isRequired
                         />
-                      </FormGroup>
+                      </Field>
                     </StackItem>
                     <StackItem>
                       <CommandList

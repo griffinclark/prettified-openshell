@@ -3,12 +3,8 @@ import {
   Alert,
   Button,
   Form,
-  FormGroup,
-  FormHelperText,
   FormSelect,
   FormSelectOption,
-  HelperText,
-  HelperTextItem,
   Modal,
   ModalBody,
   ModalFooter,
@@ -17,6 +13,11 @@ import {
 } from '@patternfly/react-core';
 
 import { useExposeService } from '../../api/sandboxes';
+import { useI18n } from '../../i18n';
+import { MAX_ROUTABLE_NAME, nameError } from '../../utils/metadataRules';
+import { portError } from '../../utils/quantities';
+import Field from '../Field';
+import PortInput from '../PortInput';
 
 type ExposeServiceModalProps = {
   workspace: string;
@@ -25,15 +26,6 @@ type ExposeServiceModalProps = {
   sandboxName?: string;
   sandboxes?: string[];
   onClose: () => void;
-};
-
-// A loopback TCP port inside the sandbox: 1 to 65535.
-export const parsePort = (input: string): number | undefined => {
-  if (!/^\d{1,5}$/.test(input.trim())) {
-    return undefined;
-  }
-  const port = Number(input.trim());
-  return port >= 1 && port <= 65535 ? port : undefined;
 };
 
 const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
@@ -47,18 +39,27 @@ const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
   const expose = useExposeService(workspace, sandbox);
   const [serviceName, setServiceName] = useState('');
   const [targetPort, setTargetPort] = useState('');
-  const port = parsePort(targetPort);
+  const { t } = useI18n('fields');
+  const nameProblem = nameError(serviceName.trim(), MAX_ROUTABLE_NAME);
+  const isValid =
+    Boolean(sandbox && targetPort.trim()) &&
+    !portError(targetPort) &&
+    !nameProblem;
 
   // The request `openshell service expose <sandbox> <port> [service]` sends:
   // the name may be empty, which is the sandbox's unnamed service, and domain
   // is always asked for. Gateways 0.1.0 to 0.1.2 route every endpoint for the
   // browser whatever the flag says, so there is nothing to choose.
   const handleExpose = () => {
-    if (port === undefined || !sandbox) {
+    if (!isValid) {
       return;
     }
     expose.mutate(
-      { service: serviceName.trim(), targetPort: port, domain: true },
+      {
+        service: serviceName.trim(),
+        targetPort: Number(targetPort),
+        domain: true,
+      },
       { onSuccess: onClose },
     );
   };
@@ -69,7 +70,17 @@ const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
       <ModalBody>
         <Form>
           {sandboxName === undefined && (
-            <FormGroup label="Sandbox" isRequired fieldId="svc-sandbox">
+            <Field
+              id="svc-sandbox"
+              label={t('service.sandbox.label')}
+              help={t('service.sandbox.help')}
+              hint={
+                sandboxes.length === 0
+                  ? 'This workspace has no sandbox yet. Create one first.'
+                  : undefined
+              }
+              isRequired
+            >
               <FormSelect
                 id="svc-sandbox"
                 data-testid="expose-service-sandbox"
@@ -81,51 +92,41 @@ const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
                   <FormSelectOption key={name} value={name} label={name} />
                 ))}
               </FormSelect>
-              {sandboxes.length === 0 && (
-                <FormHelperText>
-                  <HelperText>
-                    <HelperTextItem>
-                      This workspace has no sandbox yet. Create one first.
-                    </HelperTextItem>
-                  </HelperText>
-                </FormHelperText>
-              )}
-            </FormGroup>
+            </Field>
           )}
-          <FormGroup label="Service name" fieldId="svc-name">
+          <Field
+            id="svc-name"
+            label={t('service.name.label')}
+            help={t('service.name.help')}
+            hint={t('service.name.hint')}
+            error={nameProblem}
+          >
             <TextInput
               id="svc-name"
               data-testid="expose-service-name"
               value={serviceName}
               onChange={(_event, value) => setServiceName(value)}
+              validated={nameProblem ? 'error' : 'default'}
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  Optional. A lowercase DNS label, up to 19 characters. Leave
-                  empty for the sandbox&apos;s one unnamed service.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
-          <FormGroup label="Target port" isRequired fieldId="svc-port">
-            <TextInput
+          </Field>
+          <Field
+            id="svc-port"
+            label={t('service.port.label')}
+            help={t('service.port.help')}
+            hint={t('service.port.hint')}
+            error={portError(targetPort)}
+            isRequired
+          >
+            <PortInput
               id="svc-port"
               data-testid="expose-service-port"
-              type="number"
+              label={t('service.port.label')}
               value={targetPort}
-              onChange={(_event, value) => setTargetPort(value)}
+              onChange={setTargetPort}
+              placeholder="8080"
               isRequired
             />
-            <FormHelperText>
-              <HelperText>
-                <HelperTextItem>
-                  The port the service listens on inside the sandbox, on
-                  127.0.0.1.
-                </HelperTextItem>
-              </HelperText>
-            </FormHelperText>
-          </FormGroup>
+          </Field>
         </Form>
         {expose.isError && (
           <Alert
@@ -142,7 +143,7 @@ const ExposeServiceModal: React.FC<ExposeServiceModalProps> = ({
         <Button
           onClick={handleExpose}
           isLoading={expose.isPending}
-          isDisabled={expose.isPending || port === undefined || !sandbox}
+          isDisabled={expose.isPending || !isValid}
           data-testid="expose-service-confirm"
         >
           Expose

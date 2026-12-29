@@ -7,8 +7,6 @@ import {
   Button,
   Content,
   Form,
-  FormGroup,
-  FormHelperText,
   HelperText,
   HelperTextItem,
   Modal,
@@ -17,7 +15,6 @@ import {
   ModalHeader,
   PageSection,
   Spinner,
-  TextInput,
   Title,
   Toolbar,
   ToolbarContent,
@@ -30,6 +27,7 @@ import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import RefreshErrorAlert, {
   isRefreshError,
 } from '../components/RefreshErrorAlert';
+import NewSettingFields from '../components/NewSettingFields';
 import SettingValueField from '../components/SettingValueField';
 import { useAlerts } from '../app/AlertContext';
 import {
@@ -39,13 +37,12 @@ import {
 } from '../api/settings';
 import type { SettingEntry, SettingValue } from '../types';
 import {
-  emptySettingText,
   formatSettingValue,
   parseSettingValue,
   settingTypeOf,
   type SettingType,
 } from '../utils/settings';
-import { KNOWN_SETTINGS } from '../utils/gatewaySettings';
+import { KNOWN_SETTINGS, NEW_SETTING, startOf } from '../utils/gatewaySettings';
 
 // A setting that is about to be written, waiting for the user to confirm it.
 // `from` is where it was entered, which is where a refusal is shown.
@@ -74,9 +71,7 @@ const SettingsPage: React.FC = () => {
   const { addAlert, addSuccess } = useAlerts();
 
   const [isAddOpen, setAddOpen] = useState(false);
-  const [addKey, setAddKey] = useState('');
-  const [addType, setAddType] = useState<SettingType>('string');
-  const [addText, setAddText] = useState('');
+  const [draft, setDraft] = useState(NEW_SETTING);
 
   // The gateway type-checks every setting, so a value is edited and sent as
   // the type the setting takes. That type is the type of its current value;
@@ -97,35 +92,32 @@ const SettingsPage: React.FC = () => {
     // Adding and editing share one mutation, so only one of them is open at a
     // time: a refusal of the add must not show under a row being edited.
     setEditKey(null);
-    setAddKey('');
-    setAddType('string');
-    setAddText('');
+    setDraft(NEW_SETTING);
     setSetting.reset();
     setAddOpen(true);
   };
 
-  const addValue = parseSettingValue(addType, addText);
+  const addValue = parseSettingValue(draft.type, draft.text);
   const editValue = parseSettingValue(editType, editText);
 
   const startEdit = (entry: SettingEntry) => {
-    const known = settingTypeOf(entry.value);
-    const type = known ?? 'string';
+    const unset = startOf(entry.key);
+    const known = settingTypeOf(entry.value) ?? KNOWN_SETTINGS[entry.key]?.type;
+    const type = known ?? unset.type;
     setEditKey(entry.key);
     setEditType(type);
     setEditTypeKnown(known !== undefined);
-    setEditText(
-      entry.value === undefined ? emptySettingText(type) : String(entry.value),
-    );
+    setEditText(entry.value === undefined ? unset.text : String(entry.value));
     setSetting.reset();
   };
 
   const submitAdd = () => {
-    if (!addKey.trim() || addValue === undefined) return;
+    if (!draft.key.trim() || addValue === undefined) return;
     // The form makes way for the question and comes back, as it was, if the
     // answer is no or the gateway refuses the value.
     setAddOpen(false);
     setSetting.reset();
-    setPending({ key: addKey.trim(), value: addValue, from: 'add' });
+    setPending({ key: draft.key.trim(), value: addValue, from: 'add' });
   };
 
   const submitEdit = () => {
@@ -298,6 +290,9 @@ const SettingsPage: React.FC = () => {
                           valueTestId={`edit-value-${entry.key}`}
                           type={editType}
                           canChooseType={!isEditTypeKnown}
+                          allowedValues={
+                            KNOWN_SETTINGS[entry.key]?.allowedValues
+                          }
                           text={editText}
                           onChange={(type, text) => {
                             setEditType(type);
@@ -424,38 +419,12 @@ const SettingsPage: React.FC = () => {
               submitAdd();
             }}
           >
-            <FormGroup label="Key" isRequired fieldId="setting-key">
-              <TextInput
-                id="setting-key"
-                data-testid="new-setting-key"
-                value={addKey}
-                onChange={(_e, val) => setAddKey(val)}
-                isRequired
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus
-              />
-            </FormGroup>
-            <FormGroup label="Value" fieldId="setting-value">
-              <SettingValueField
-                id="setting-value"
-                valueTestId="new-setting-value"
-                type={addType}
-                canChooseType
-                text={addText}
-                onChange={(type, text) => {
-                  setAddType(type);
-                  setAddText(text);
-                }}
-              />
-              <FormHelperText>
-                <HelperText>
-                  <HelperTextItem>
-                    Choose the type the setting takes. The gateway rejects any
-                    other.
-                  </HelperTextItem>
-                </HelperText>
-              </FormHelperText>
-            </FormGroup>
+            <NewSettingFields
+              id="setting"
+              testIdPrefix="new-setting"
+              draft={draft}
+              onChange={setDraft}
+            />
           </Form>
           {setSetting.isError && (
             <Alert
@@ -473,7 +442,9 @@ const SettingsPage: React.FC = () => {
           <Button
             onClick={submitAdd}
             isDisabled={
-              !addKey.trim() || addValue === undefined || setSetting.isPending
+              !draft.key.trim() ||
+              addValue === undefined ||
+              setSetting.isPending
             }
             isLoading={setSetting.isPending}
             data-testid="confirm-add-setting"

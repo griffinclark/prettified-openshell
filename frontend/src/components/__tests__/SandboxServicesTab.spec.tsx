@@ -145,15 +145,39 @@ describe('SandboxServicesTab', () => {
     },
   );
 
+  it('exposes the port its buttons picked', () => {
+    renderTab([]);
+    openForm();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Increase Target port' }),
+    );
+    fireEvent.click(screen.getByTestId('expose-service-confirm'));
+    expect(mockExpose.mock.calls[0][0]).toMatchObject({ targetPort: 8080 });
+  });
+
+  it('refuses a name the gateway would refuse, and explains its fields', () => {
+    renderTab([]);
+    openForm();
+    type('expose-service-port', '3000');
+    type('expose-service-name', 'My API');
+    expect(screen.getByTestId('expose-service-name')).toBeInvalid();
+    expect(screen.getByTestId('expose-service-confirm')).toBeDisabled();
+    for (const label of ['Service name', 'Target port']) {
+      expect(
+        screen.getByRole('button', { name: `More about ${label}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('says what a service name may be and what leaving it empty does', () => {
     renderTab();
     openForm();
 
     expect(
-      screen.getByText(/lowercase DNS label, up to 19 characters/),
+      screen.getByText(/Up to 19 lowercase letters, digits and hyphens/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Leave\s+empty for the sandbox's one unnamed service/),
+      screen.getByText(/Leave it empty for the sandbox's one unnamed service/),
     ).toBeInTheDocument();
   });
 
@@ -229,7 +253,7 @@ describe('SandboxServicesTab', () => {
       view.rerender(tab());
 
       expect(screen.getByTestId('expose-service-name')).toHaveValue('web2');
-      expect(screen.getByTestId('expose-service-port')).toHaveValue(9090);
+      expect(screen.getByTestId('expose-service-port')).toHaveValue('9090');
     });
 
     it('still shows the error in place of the tab when the list never loaded', () => {

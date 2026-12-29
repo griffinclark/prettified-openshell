@@ -62,7 +62,6 @@ export default {
     // resources. Only the name is generated when it is left empty.
     optionalSection: 'Name, labels and resources',
     optionalSectionFromTemplate: 'Name and labels',
-    nameHelper: 'Optional. Leave it empty to get a generated name.',
     // What a sandbox starts from, on Create sandbox: the default image, one
     // of the workspace's templates, or an image the person names.
     startFrom: {
@@ -101,11 +100,7 @@ export default {
       image: {
         title: 'A custom image',
         body: 'Any image the gateway can pull.',
-        fieldLabel: 'Image',
-        placeholder: 'registry.example.com/team/sandbox:1.2',
-        help: 'An OCI image reference, or a community image name such as base or python.',
-        // {{image}} is the reference a community name stands for.
-        resolved: 'Resolves to {{image}}',
+        hint: 'Registry, name and version, such as registry.example.com/team/sandbox:1.2.',
       },
     },
     review: {
