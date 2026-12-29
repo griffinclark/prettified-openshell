@@ -146,7 +146,7 @@ type localShell struct {
 
 func startLocalShell(shell, gateway string, cols, rows uint32) (*localShell, error) {
 	command := exec.Command(shell, "-l") //nolint:gosec // G204: the user's own shell
-	command.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=better-openshell")
+	command.Env = append(os.Environ(), "TERM=xterm-256color", "COLORTERM=truecolor", "TERM_PROGRAM=prettified-openshell")
 	if gateway != "" {
 		command.Env = append(command.Env, "OPENSHELL_GATEWAY="+gateway)
 	}

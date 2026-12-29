@@ -1,6 +1,6 @@
 ---
 name: dev-workflow
-description: Full development workflow for OpenShell Dashboard. Implements the change, runs lint/typecheck/tests, verifies the result. Use when asked to implement a feature, fix a bug, or make any code change.
+description: Full development workflow for Prettified Openshell. Implements the change, runs lint/typecheck/tests, verifies the result. Use when asked to implement a feature, fix a bug, or make any code change.
 ---
 
 # Dev Workflow

@@ -1,5 +1,5 @@
 ---
-description: Security conventions for OpenShell Dashboard
+description: Security conventions for Prettified Openshell
 globs: "backend/**,frontend/src/api/**"
 alwaysApply: false
 ---

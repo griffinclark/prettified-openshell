@@ -1,4 +1,4 @@
-// The OpenShell Dashboard BFF: serves the REST API for the React frontend and
+// The Prettified Openshell BFF: serves the REST API for the React frontend and
 // (optionally) the built static assets, talking to the OpenShell gateway over
 // gRPC with per-request bearer token forwarding.
 //

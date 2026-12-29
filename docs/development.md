@@ -6,7 +6,7 @@ How to run the dashboard from a checkout, test it, and find your way around the 
 
 - Go 1.26.7 or newer (`backend/go.mod`), Node 22.
 - Docker with Compose, `jq`, `openssl` and `curl`: the local gateway and the compat suite run in Docker, which also builds the image.
-- For `make lint`, [golangci-lint](https://github.com/golangci/golangci-lint) v2 built with Go 1.26.7 or newer; an older build stops before it lints. CI runs v2.12.2.
+- For `make lint`, [golangci-lint](https://github.com/golangci/golangci-lint) v2 built with Go 1.26.7 or newer; an older build stops before it lints. CI does not run it.
 
 ## Run it locally
 
@@ -69,7 +69,7 @@ OPENSHELL_VERSION=0.1.2 make compat    # against another gateway release, by its
 
 `make compat` starts a gateway of its own, on port 8080, builds the BFF, runs the suite and removes the gateway and its data.
 
-A unit test with a stand-in for the SDK cannot see a gateway that reads a request differently, so the suite runs against the pinned gateway on every pull request ([How it is tested](compatibility.md#how-it-is-tested)).
+A unit test with a stand-in for the SDK cannot see a gateway that reads a request differently, so run the suite against the pinned gateway when you change what the BFF sends or reads ([How it is tested](compatibility.md#how-it-is-tested)). CI does not run it here.
 
 ## The agent starter check
 
@@ -77,12 +77,12 @@ A unit test with a stand-in for the SDK cannot see a gateway that reads a reques
 
 ## The Mac app
 
-`make mac` builds `mac/build/Better OpenShell.app` for this Mac. It needs macOS 13 or newer, Xcode's command line tools, Go and Node. `mac/build.sh` signs it with your Apple Development certificate if you have one, else for this Mac only.
+`make mac` builds `mac/build/Prettified Openshell.app` for this Mac. It needs macOS 13 or newer, Xcode's command line tools, Go and Node. `mac/build.sh` signs it with your Apple Development certificate if you have one, else for this Mac only.
 
 - `make mac-install` builds it, puts it in `~/Applications` and opens it. `INSTALL_DIR` names another folder. It changes nothing while the app is open: quit the app first, which ends its open shells. A build with another `BUNDLE_ID` needs an `INSTALL_DIR` of its own.
 - Quit an app that runs from `mac/build/` before you build it again.
 - `cd mac && swift test` runs its tests, and `mac/install.test.sh` those of the installer. The rules about what an alert says are in `backend/pkg/live/` and tested there.
-- To try a change beside the app you use, build a second one with permissions of its own: `BUNDLE_ID=example.better-openshell-ui.test OUT="$PWD/mac/build/test" mac/build.sh`. Keep it out of `/tmp`: macOS refuses alerts to an app there.
+- To try a change beside the app you use, build a second one with permissions of its own: `BUNDLE_ID=example.prettified-openshell.test OUT="$PWD/mac/build/test" mac/build.sh`. Keep it out of `/tmp`: macOS refuses alerts to an app there.
 - What it does about alerts is in the system's log: `log stream --level info --predicate 'category == "alerts"'`.
 
 ## Building the image
@@ -101,7 +101,7 @@ A gateway with a private CA or a client certificate also needs the files mounted
 
 - `make helm-lint` lints and renders the chart with its defaults and with each `ci/values-*.yaml` on its own.
 - `make helm-test` runs the chart's unit tests. It needs the [helm-unittest](https://github.com/helm-unittest/helm-unittest) plugin.
-- `make helm-docs` regenerates the chart's `README.md` from `README.md.gotmpl` and the `# --` comments in `values.yaml`, with helm-docs 1.14.2 run through mise (`mise.toml`). Do not edit the generated file: CI fails when it differs from what helm-docs writes.
+- `make helm-docs` regenerates the chart's `README.md` from `README.md.gotmpl` and the `# --` comments in `values.yaml`, with helm-docs 1.14.2 run through mise (`mise.toml`). Do not edit the generated file.
 
 ## Layout
 
@@ -130,12 +130,12 @@ backend/             Go BFF
   pkg/desktop/       what the Mac app needs of its server: the window's session, the pipe, the CLI's gateways
   pkg/reconnect/     how soon a lost gateway is tried again
   test/compat/       the compat suite
-mac/                 the Mac app: Swift sources, tests, build.sh
+mac/                 the Mac app: Swift sources, tests, build.sh, install.sh
 deploy/              Dockerfile, Helm chart (helm/), Keycloak realm (keycloak/), local stack (dev/), compat stack and gateway pins (ci/)
 scripts/             release and CI tooling, dev-env.sh (the local stack)
 images/              a sandbox image (claude-code/)
 tasks/, mise.toml    the helm-docs task `make helm-docs` runs
-.github/workflows/   CI (ci.yml), releases (publish.yml), Follow upstream (follow-upstream.yml)
+.github/workflows/   CI (ci.yml): the frontend and backend checks
 docs/                these documents and the ADRs (adrs/)
 ```
 

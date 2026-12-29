@@ -41,7 +41,7 @@ final class MainWindow: NSObject {
         web.setValue(false, forKey: "drawsBackground")
         web.isHidden = true
 
-        window.title = "Better OpenShell"
+        window.title = "Prettified Openshell"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)

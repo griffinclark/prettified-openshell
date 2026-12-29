@@ -1,6 +1,6 @@
 # Architecture
 
-OpenShell Dashboard is a web UI for one OpenShell gateway. One container image holds a Go backend-for-frontend (BFF) and the built React UI, and the Helm chart runs it with oauth2-proxy in front.
+Prettified Openshell is a web UI for one OpenShell gateway. One container image holds a Go backend-for-frontend (BFF) and the built React UI, and the Helm chart runs it with oauth2-proxy in front.
 
 ```
 Browser ──HTTPS──► oauth2-proxy ──HTTP──► BFF ──gRPC──► OpenShell gateway

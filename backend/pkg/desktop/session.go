@@ -57,7 +57,7 @@ func (s *Session) Handler(next http.Handler) http.Handler {
 		}
 		cookie, err := r.Cookie(cookieName)
 		if err != nil || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(s.secret)) != 1 {
-			http.Error(w, "This server belongs to the Better OpenShell app. Open the app instead.", http.StatusUnauthorized)
+			http.Error(w, "This server belongs to the Prettified Openshell app. Open the app instead.", http.StatusUnauthorized)
 			return
 		}
 		next.ServeHTTP(w, r)

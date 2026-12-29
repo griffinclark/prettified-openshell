@@ -54,9 +54,9 @@ export default {
   },
   // The About dialog, from the menu under the navigation.
   about: {
-    productName: 'OpenShell Dashboard',
+    productName: 'Prettified Openshell',
     trademark: 'Apache-2.0 license.',
-    brandAlt: 'OpenShell Dashboard',
+    brandAlt: 'OpenShell',
     // What identifies a build. It has no version number of its own to show:
     // it is for one gateway release line, and it is made from one commit.
     builtForGateway: 'Built for gateway',

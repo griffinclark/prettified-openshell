@@ -164,15 +164,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return entry
         }
         add(
-            "Better OpenShell",
+            "Prettified Openshell",
             [
-                item("About Better OpenShell", "orderFrontStandardAboutPanel:"),
+                item("About Prettified Openshell", "orderFrontStandardAboutPanel:"),
                 .separator(),
-                item("Hide Better OpenShell", "hide:", "h"),
+                item("Hide Prettified Openshell", "hide:", "h"),
                 item("Hide Others", "hideOtherApplications:", "h", [.command, .option]),
                 item("Show All", "unhideAllApplications:"),
                 .separator(),
-                item("Quit Better OpenShell", "terminate:", "q"),
+                item("Quit Prettified Openshell", "terminate:", "q"),
             ])
         add(
             "Edit",
@@ -196,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .separator(),
                 {
                     let entry = NSMenuItem(
-                        title: "Better OpenShell", action: #selector(showWindow), keyEquivalent: "0")
+                        title: "Prettified Openshell", action: #selector(showWindow), keyEquivalent: "0")
                     entry.target = self
                     return entry
                 }(),

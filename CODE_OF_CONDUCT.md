@@ -60,7 +60,7 @@ representative at an online or offline event.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the maintainer through the repository's
-[private reporting form](https://github.com/griffinclark/prettified-shell/security/advisories/new).
+[private reporting form](https://github.com/griffinclark/prettified-openshell/security/advisories/new).
 
 All complaints will be reviewed and investigated promptly and fairly.
 

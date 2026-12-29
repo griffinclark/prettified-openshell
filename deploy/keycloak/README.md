@@ -1,4 +1,4 @@
-# Keycloak realm for OpenShell Dashboard
+# Keycloak realm for Prettified Openshell
 
 [`openshell-realm.json`](openshell-realm.json) is a Keycloak realm import for the [install guide](../../docs/install-kubernetes.md). It creates the realm `openshell` with the objects below. To create them by hand instead, use the middle column.
 

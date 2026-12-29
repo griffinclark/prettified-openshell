@@ -35,6 +35,8 @@ The verdict informs and blocks nothing (ADR 0005, decision 9).
 
 ## How it is tested
 
+> This is how the original project tests. CI here runs the unit tests only; run `make compat` for the suite.
+
 A branch is built on one OpenShell release, named in [`deploy/ci/gateway-pins.json`](../deploy/ci/gateway-pins.json). The compatibility suite in [`backend/test/compat`](../backend/test/compat) runs against that gateway on every pull request, and nothing is released from a commit where it failed. Gateway, SDK, BFF and UI are three links, each with its own proof:
 
 | Link | Proven by |

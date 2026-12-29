@@ -1,5 +1,7 @@
 # Releasing
 
+> This is the original project's process. This repository has no releases yet, and the workflows named here were removed at import ([UPSTREAM.md](../UPSTREAM.md)).
+
 A release is started by a person. Nobody chooses its version: it is worked out from the OpenShell release the branch is built on and the release tags that exist. Merging to `main` releases nothing, whatever the pull request is titled, the move to a new OpenShell release included ([After a bump is merged](#after-a-bump-is-merged)).
 
 ## One version, three artifacts

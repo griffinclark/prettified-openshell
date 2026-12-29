@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Builds the Mac app and moves it to your Applications folder:
-# ~/Applications/Better OpenShell.app, or to INSTALL_DIR. What mac/build.sh
+# ~/Applications/Prettified Openshell.app, or to INSTALL_DIR. What mac/build.sh
 # takes (SIGN_IDENTITY, BUNDLE_ID, OUT) works here too. An app with another
 # BUNDLE_ID needs an INSTALL_DIR of its own.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 bundle_id="${BUNDLE_ID:-io.github.griffinclark.better-openshell-ui}"
-name="Better OpenShell.app"
+name="Prettified Openshell.app"
 folder="${INSTALL_DIR:-$HOME/Applications}"
 # The shell leaves this to us in `make mac-install INSTALL_DIR=~/Apps`.
 case "$folder" in
@@ -19,7 +19,7 @@ stop_if_open() {
   local open
   open="$(lsappinfo find bundleid="$bundle_id")"
   if [ -n "$open" ]; then
-    echo "Quit Better OpenShell first. Quitting ends its open shells." >&2
+    echo "Quit Prettified Openshell first. Quitting ends its open shells." >&2
     exit 1
   fi
 }
@@ -48,7 +48,7 @@ installed="$folder/$name"
 
 # The old app stays until the new one is complete beside it, and comes back if
 # the two cannot be swapped.
-staging="$(mktemp -d "$folder/.better-openshell.XXXXXX")"
+staging="$(mktemp -d "$folder/.prettified-openshell.XXXXXX")"
 clean_up() {
   if [ -e "$staging/old.app" ] && [ ! -e "$installed" ]; then
     mv "$staging/old.app" "$installed"

@@ -47,8 +47,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         image?.isTemplate = true
         item.button?.image = image
         item.button?.title = failure == nil ? state.badge : ""
-        item.button?.toolTip = "Better OpenShell: \(text)"
-        item.button?.setAccessibilityLabel("Better OpenShell, \(text)")
+        item.button?.toolTip = "Prettified Openshell: \(text)"
+        item.button?.setAccessibilityLabel("Prettified Openshell, \(text)")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -66,7 +66,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             add(more, to: menu) { [actions] in actions.open("/proposals") }
         }
         menu.addItem(.separator())
-        add("Open Better OpenShell", to: menu) { [actions] in actions.open(nil) }
+        add("Open Prettified Openshell", to: menu) { [actions] in actions.open(nil) }
         if shellIsOn {
             add("Turn Off the Shell for This Mac", to: menu, do: actions.stopShell)
         }
@@ -77,7 +77,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         login.state = LoginItem.isOn ? .on : .off
         menu.addItem(.separator())
         let quit = NSMenuItem(
-            title: "Quit Better OpenShell", action: #selector(NSApplication.terminate),
+            title: "Quit Prettified Openshell", action: #selector(NSApplication.terminate),
             keyEquivalent: "q")
         menu.addItem(quit)
     }

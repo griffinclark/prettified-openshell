@@ -1,5 +1,5 @@
 ---
-description: Go BFF conventions for the OpenShell Dashboard backend
+description: Go BFF conventions for the Prettified Openshell backend
 globs: "backend/**/*.go"
 alwaysApply: false
 ---

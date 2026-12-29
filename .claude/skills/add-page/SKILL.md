@@ -1,6 +1,6 @@
 ---
 name: add-page
-description: Add a new page/view to OpenShell Dashboard. Creates the page component, route, navigation entry, and any needed API hooks. Use when adding a new view to the dashboard.
+description: Add a new page/view to Prettified Openshell. Creates the page component, route, navigation entry, and any needed API hooks. Use when adding a new view to the dashboard.
 ---
 
 # Add Page

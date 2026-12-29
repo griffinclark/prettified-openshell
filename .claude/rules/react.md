@@ -1,5 +1,5 @@
 ---
-description: React component, hook, and page conventions for OpenShell Dashboard
+description: React component, hook, and page conventions for Prettified Openshell
 globs: "frontend/**/*.tsx,frontend/**/*.ts"
 alwaysApply: false
 ---

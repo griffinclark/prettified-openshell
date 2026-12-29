@@ -5,7 +5,7 @@
 
 ## Context
 
-OpenShell Dashboard is a web UI for one OpenShell gateway. The BFF is given one gateway address, `OPENSHELL_GATEWAY_URL`. It serves the gateway's gRPC API to the browser as REST ([ADR 0003](0003-gateway-api-openshell-sdk.md)), hosts the browser application (static files, the `/api/v1/auth/config` bootstrap, the terminal's WebSocket) and offers what an operator needs (health checks, logs, graceful shutdown, TLS to the gateway).
+Prettified Openshell is a web UI for one OpenShell gateway. The BFF is given one gateway address, `OPENSHELL_GATEWAY_URL`. It serves the gateway's gRPC API to the browser as REST ([ADR 0003](0003-gateway-api-openshell-sdk.md)), hosts the browser application (static files, the `/api/v1/auth/config` bootstrap, the terminal's WebSocket) and offers what an operator needs (health checks, logs, graceful shutdown, TLS to the gateway).
 
 ## Decisions
 

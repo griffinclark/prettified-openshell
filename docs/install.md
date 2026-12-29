@@ -1,5 +1,7 @@
 # Install
 
+> The images and charts in these guides are the original project's. To run Prettified Openshell, build it from source: the [README](../README.md) has the steps.
+
 The dashboard is one program, a Go BFF that serves the UI, and it manages one OpenShell gateway. Run it where that gateway is. There are two ways, and both are supported.
 
 | | [On your machine](install-local.md) | [On Kubernetes or OpenShift](install-kubernetes.md) |

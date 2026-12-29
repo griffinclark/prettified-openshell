@@ -5,7 +5,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
-app="Better OpenShell.app"
+app="Prettified Openshell.app"
 ours="io.github.griffinclark.better-openshell-ui"
 failures=0
 

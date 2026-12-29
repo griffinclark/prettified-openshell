@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Mac app, for this Mac: mac/build/Better OpenShell.app
+# Builds the Mac app, for this Mac: mac/build/Prettified Openshell.app
 #
 # It is signed with the first Apple Development certificate of the keychain,
 # or, without one, for this Mac only. SIGN_IDENTITY names another ("-" is this
@@ -7,10 +7,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The ID keeps an earlier name: macOS ties the permissions you gave the app, and
+# its settings, to it.
 bundle_id="${BUNDLE_ID:-io.github.griffinclark.better-openshell-ui}"
 mkdir -p "${OUT:-build}"
 out="$(cd "${OUT:-build}" && pwd)"
-app="$out/Better OpenShell.app"
+app="$out/Prettified Openshell.app"
 version="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
 
 identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
@@ -27,7 +29,7 @@ wait "$backend"
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$(swift build -c release --show-bin-path)/App" "$app/Contents/MacOS/Better OpenShell"
+cp "$(swift build -c release --show-bin-path)/App" "$app/Contents/MacOS/Prettified Openshell"
 mv "$server" "$app/Contents/MacOS/openshell-server"
 cp -R ../frontend/dist "$app/Contents/Resources/web"
 # The pages' sources are in the repository, not in the app.
@@ -45,8 +47,8 @@ cat >"$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>$bundle_id</string>
-  <key>CFBundleName</key><string>Better OpenShell</string>
-  <key>CFBundleExecutable</key><string>Better OpenShell</string>
+  <key>CFBundleName</key><string>Prettified Openshell</string>
+  <key>CFBundleExecutable</key><string>Prettified Openshell</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1</string>

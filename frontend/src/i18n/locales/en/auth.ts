@@ -1,5 +1,5 @@
 export default {
-  title: 'OpenShell Dashboard',
+  title: 'Prettified Openshell',
   description: 'Admin UI for the OpenShell agent sandboxing gateway.',
   devDisabledTitle: 'Authentication is disabled (dev mode)',
   continueAsDeveloper: 'Continue as developer',

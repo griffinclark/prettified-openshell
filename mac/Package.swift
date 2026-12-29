@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "BetterOpenShell",
+    name: "PrettifiedOpenshell",
     platforms: [.macOS(.v13)],
     targets: [
         // What the app decides, apart from the system it shows it with.
