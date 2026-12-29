@@ -47,6 +47,7 @@ Open `http://localhost:4180`, not the port 3000 the dev server prints. The comma
 | `make typecheck`, `make format` | `tsc --noEmit`; Prettier, writing the files |
 | `make build` | The container image, with `docker build` |
 | `make mac` | [The Mac app](#the-mac-app), into `mac/build/` |
+| `make mac-install` | The same, into `~/Applications`, and opens it |
 | `make compat` | [The compat suite](#the-compat-suite) |
 | `make starters` | [The agent starter check](agent-starters.md#how-a-starter-is-checked), against the gateway `make gateway` started |
 | `make helm-lint`, `helm-test`, `helm-docs` | [The Helm chart](#the-helm-chart) |
@@ -78,7 +79,8 @@ A unit test with a stand-in for the SDK cannot see a gateway that reads a reques
 
 `make mac` builds `mac/build/Better OpenShell.app` for this Mac. It needs macOS 13 or newer, Xcode's command line tools, Go and Node. `mac/build.sh` signs it with your Apple Development certificate if you have one, else for this Mac only.
 
-- Quit the app before you build it again.
+- `make mac-install` builds it, puts it in `~/Applications` and opens it. `INSTALL_DIR` names another folder. It changes nothing while the app is open: quit the app first, which ends its open shells.
+- Quit an app that runs from `mac/build/` before you build it again.
 - `cd mac && swift test` runs its tests. The rules about what an alert says are in `backend/pkg/live/` and tested there.
 - To try a change beside the app you use, build a second one with permissions of its own: `BUNDLE_ID=example.better-openshell-ui.test OUT="$PWD/mac/build/test" mac/build.sh`. Keep it out of `/tmp`: macOS refuses alerts to an app there.
 - What it does about alerts is in the system's log: `log stream --level info --predicate 'category == "alerts"'`.

@@ -18,9 +18,10 @@ You need macOS 13 or newer, Xcode's command line tools, Go 1.26.7 or newer, Node
 
 ```sh
 make setup
-make mac
-open "mac/build/Better OpenShell.app"
+make mac-install
 ```
+
+This builds the app, puts it in `~/Applications` and opens it. Run it again to update the app; it asks you to quit the app first.
 
 The app uses the gateway the command line has selected. To change it, run `openshell gateway select`, then quit and reopen the app.
 

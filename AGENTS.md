@@ -41,6 +41,7 @@ make lint           # eslint + prettier check + golangci-lint
 make typecheck      # tsc --noEmit
 make build          # build the container image
 make mac            # build the Mac app into mac/build/
+make mac-install    # build it, put it in ~/Applications and open it
 ```
 
 `make dev` talks to the gateway `make gateway` starts. `make dev-full` adds Keycloak and the auth proxy and serves the UI behind sign-in on `http://localhost:4180`. For a gateway of your own, point `OPENSHELL_GATEWAY_URL` and the TLS variables at it ([docs/configuration.md](docs/configuration.md#connecting-to-a-gateway-outside-the-chart)); the rest is in [docs/development.md](docs/development.md).

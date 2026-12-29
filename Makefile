@@ -2,7 +2,7 @@ IMAGE_NAME ?= console
 TAG ?= latest
 PLATFORMS ?= linux/amd64,linux/arm64
 
-.PHONY: help setup gateway dev dev-full dev-mock dev-mock-empty dev-backend dev-frontend dev-proxy dev-logs dev-down dev-reset build build-frontend build-backend test lint lint-go typecheck format format-check clean buildx mac
+.PHONY: help setup gateway dev dev-full dev-mock dev-mock-empty dev-backend dev-frontend dev-proxy dev-logs dev-down dev-reset build build-frontend build-backend test lint lint-go typecheck format format-check clean buildx mac mac-install
 
 help: ## List the targets
 	@awk -F ':.*## ' '/^[a-zA-Z0-9_-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -69,6 +69,9 @@ build: ## Build the container image (BFF + static frontend)
 
 mac: ## Build the Mac app into mac/build/
 	mac/build.sh
+
+mac-install: ## Build the Mac app, put it in ~/Applications (another: INSTALL_DIR=...) and open it
+	mac/install.sh
 
 buildx:
 	docker buildx build \
