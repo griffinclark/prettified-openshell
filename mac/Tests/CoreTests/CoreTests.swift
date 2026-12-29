@@ -18,12 +18,12 @@ final class MessageTests: XCTestCase {
             .result(Result(id: "a", ok: false, message: "gone")))
         XCTAssertEqual(
             read(
-                #"{"type":"alert","id":"i","title":"T","body":"B","workspace":"w","sandbox":"s","requestId":"r","count":1,"sound":true}"#
+                #"{"type":"alert","id":"i","title":"T","body":"B","workspace":"w","sandbox":"s","requestId":"r","canReply":true,"count":1,"sound":true}"#
             ),
             .alert(
                 Alert(
                     id: "i", title: "T", body: "B", workspace: "w", sandbox: "s", requestId: "r",
-                    count: 1, sound: true)))
+                    canReply: true, count: 1, sound: true)))
     }
 
     func testReadsAStatusWithItsRequests() {
@@ -92,16 +92,19 @@ final class PageMessageTests: XCTestCase {
 }
 
 final class AlertTests: XCTestCase {
-    private func alert(requestId: String? = "r", count: Int = 1, sandbox: String? = "s") -> Alert {
+    private func alert(
+        requestId: String? = "r", count: Int = 1, sandbox: String? = "s", canReply: Bool = false
+    ) -> Alert {
         Alert(
             id: "i", title: "T", body: "B", workspace: "w", sandbox: sandbox,
-            requestId: requestId, count: count, sound: true)
+            requestId: requestId, canReply: canReply, count: count, sound: true)
     }
 
-    func testOffersToDenyOnlyASingleRequest() {
-        XCTAssertTrue(alert().canDeny)
-        XCTAssertFalse(alert(requestId: nil, count: 3).canDeny)
-        XCTAssertFalse(alert(sandbox: nil).canDeny)
+    func testOffersAReplyOnlyToAnAgentThatWaits() {
+        XCTAssertEqual(alert(canReply: true).buttons, .denyOrReply)
+        XCTAssertEqual(alert(canReply: false).buttons, .deny)
+        XCTAssertEqual(alert(requestId: nil, count: 3, canReply: true).buttons, .none)
+        XCTAssertEqual(alert(sandbox: nil, canReply: true).buttons, .none)
     }
 
     func testOpensItsAgent() {
@@ -109,7 +112,7 @@ final class AlertTests: XCTestCase {
         XCTAssertEqual(
             Alert(
                 id: "i", title: "", body: "", workspace: "a b/c", sandbox: "s?x", requestId: nil,
-                count: 1, sound: false
+                canReply: false, count: 1, sound: false
             ).path, "/workspaces/a%20b%2Fc/sandboxes/s%3Fx")
     }
 

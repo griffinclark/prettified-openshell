@@ -36,7 +36,10 @@ type Alert struct {
 	// RequestID is set when the alert is about one request, which can then be
 	// denied from it.
 	RequestID string `json:"requestId,omitempty"`
-	Count     int    `json:"count"`
+	// CanReply says that an agent asked, and so reads why it was denied. Nobody
+	// waits for the answer to a request that OpenShell drafted.
+	CanReply bool `json:"canReply"`
+	Count    int  `json:"count"`
 	// Sound is false for what is not to interrupt: news about something the
 	// user was already told, or of a sandbox that interrupted just before.
 	Sound bool `json:"sound"`
@@ -285,6 +288,7 @@ func (a *Alerter) describe(key string, requests []Request) Alert {
 		return alert
 	}
 	alert.RequestID = first.ID
+	alert.CanReply = first.Reason != ""
 	alert.Title = titleOf(first)
 	parts := []string{where}
 	if first.Reason != "" {

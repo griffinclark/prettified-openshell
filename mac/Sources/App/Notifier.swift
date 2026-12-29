@@ -12,7 +12,8 @@ final class Notifier: NSObject {
     /// Whether the system shows no alerts: they are turned off, or not allowed yet.
     var onPermission: (_ isOff: Bool) -> Void = { _ in }
 
-    private static let single = "request"
+    private static let drafted = "request"
+    private static let asked = "request-with-reason"
     private static let deny = "deny"
     private static let sayWhy = "say-why"
 
@@ -22,20 +23,19 @@ final class Notifier: NSObject {
     override init() {
         super.init()
         center.delegate = self
+        let deny = UNNotificationAction(
+            identifier: Self.deny, title: "Deny",
+            options: [.authenticationRequired, .destructive])
+        let sayWhy = UNTextInputNotificationAction(
+            identifier: Self.sayWhy, title: "Deny and Say Why…",
+            options: [.authenticationRequired, .destructive],
+            textInputButtonTitle: "Deny",
+            textInputPlaceholder: "What the agent should do instead")
         center.setNotificationCategories([
             UNNotificationCategory(
-                identifier: Self.single,
-                actions: [
-                    UNNotificationAction(
-                        identifier: Self.deny, title: "Deny",
-                        options: [.authenticationRequired, .destructive]),
-                    UNTextInputNotificationAction(
-                        identifier: Self.sayWhy, title: "Deny and Say Why…",
-                        options: [.authenticationRequired, .destructive],
-                        textInputButtonTitle: "Deny",
-                        textInputPlaceholder: "What the agent should do instead"),
-                ],
-                intentIdentifiers: [])
+                identifier: Self.drafted, actions: [deny], intentIdentifiers: []),
+            UNNotificationCategory(
+                identifier: Self.asked, actions: [deny, sayWhy], intentIdentifiers: []),
         ])
         // What an earlier run left may be answered by now. What still waits,
         // the server alerts about anew.
@@ -69,8 +69,10 @@ final class Notifier: NSObject {
         content.interruptionLevel = alert.sound ? .active : .passive
         content.userInfo = alert.userInfo
         content.threadIdentifier = alert.agent?.path ?? ""
-        if alert.canDeny {
-            content.categoryIdentifier = Self.single
+        switch alert.buttons {
+        case .none: break
+        case .deny: content.categoryIdentifier = Self.drafted
+        case .denyOrReply: content.categoryIdentifier = Self.asked
         }
         center.add(UNNotificationRequest(identifier: alert.id, content: content, trigger: nil)) {
             [log] error in

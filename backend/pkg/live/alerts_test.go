@@ -38,7 +38,7 @@ func running(place string) *Alerter {
 func TestAlerter_OneRequestSaysWhoWhatWhereAndWhy(t *testing.T) {
 	alerts := only[Alert](running("This Mac").Observe(start, snapshotOf(reasoned("r1", "fix-login", "Claude Code", "registry.npmjs.org"))))
 	want := []Alert{{
-		Type: "alert", ID: "default/fix-login", Workspace: "default", Sandbox: "fix-login", RequestID: "r1", Count: 1, Sound: true,
+		Type: "alert", ID: "default/fix-login", Workspace: "default", Sandbox: "fix-login", RequestID: "r1", CanReply: true, Count: 1, Sound: true,
 		Title: "Claude Code Wants registry.npmjs.org",
 		Body:  "This Mac, sandbox fix-login. Agent says: “Install is-odd.” Program: npm.",
 	}}
@@ -66,6 +66,9 @@ func TestAlerter_WithoutAReason(t *testing.T) {
 		got[0].Body != "staging, sandbox fix-login. No reason given. psql was blocked 3 times. Look closer: Port 5432 is a well-known database port." {
 		t.Errorf("alert = %q / %q", got[0].Title, got[0].Body)
 	}
+	if got[0].CanReply {
+		t.Error("offers a reply that nobody reads")
+	}
 	if wake := a.NextWake(); !wake.IsZero() {
 		t.Errorf("NextWake = %v, want none", wake)
 	}
@@ -79,7 +82,10 @@ func TestAlerter_SeveralFromOneAgentAreOneAlert(t *testing.T) {
 	got := only[Alert](a.Observe(start.Add(time.Second), snapshotOf(first, second)))
 	if len(got) != 1 || got[0].ID != "default/fix-login" || got[0].Title != "Codex Has 2 Requests" ||
 		got[0].Body != "This Mac, sandbox fix-login. registry.npmjs.org and github.com." || got[0].RequestID != "" || got[0].Sound {
-		t.Errorf("alerts = %+v", got)
+		t.Fatalf("alerts = %+v", got)
+	}
+	if got[0].CanReply {
+		t.Error("offers a reply that nobody reads")
 	}
 }
 

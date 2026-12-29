@@ -9,12 +9,14 @@ public struct Alert: Codable, Equatable {
     public let workspace, sandbox: String?
     /// Only of a single request.
     public let requestId: String?
+    /// Whether an agent waits for the answer, and would read a reason.
+    public let canReply: Bool
     public let count: Int
     public let sound: Bool
 
     public init(
         id: String, title: String, body: String, workspace: String?, sandbox: String?,
-        requestId: String?, count: Int, sound: Bool
+        requestId: String?, canReply: Bool, count: Int, sound: Bool
     ) {
         self.id = id
         self.title = title
@@ -22,6 +24,7 @@ public struct Alert: Codable, Equatable {
         self.workspace = workspace
         self.sandbox = sandbox
         self.requestId = requestId
+        self.canReply = canReply
         self.count = count
         self.sound = sound
     }
@@ -32,7 +35,15 @@ public struct Alert: Codable, Equatable {
         return Agent(workspace: workspace, sandbox: sandbox)
     }
 
-    public var canDeny: Bool { requestId != nil && agent != nil }
+    /// What can be answered from the alert itself.
+    public enum Buttons {
+        case none, deny, denyOrReply
+    }
+
+    public var buttons: Buttons {
+        guard requestId != nil, agent != nil else { return .none }
+        return canReply ? .denyOrReply : .deny
+    }
 
     /// The page to open for it.
     public var path: String { agent?.path ?? "/proposals" }
