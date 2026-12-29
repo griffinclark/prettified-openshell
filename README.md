@@ -1,4 +1,4 @@
-# Sandbox Console
+# Better OpenShell UI
 
 A web console for running and supervising AI agent sandboxes on [OpenShell](https://github.com/ai-openshell/openshell), with a user interface that is being redesigned.
 
