@@ -77,7 +77,21 @@ jest.mock('../../pages/EntitlementPage', () => mockPage('entitlement-screen'));
 jest.mock('../../pages/GatewayOverviewPage', () => mockPage('gateway'));
 jest.mock('../../pages/AllSandboxesPage', () => mockPage('all-sandboxes'));
 jest.mock('../../pages/AllWorkspacesPage', () => mockPage('all-workspaces'));
-jest.mock('../../pages/ProposalsPage', () => mockPage('proposals'));
+jest.mock('../../frame/RequestsPage', () => mockPage('requests'));
+// The agents page says which agent it was given.
+jest.mock('../../frame/AgentsPage', () => {
+  const MockAgentsPage = () => {
+    const { useParams } =
+      jest.requireActual<typeof import('react-router-dom')>('react-router-dom');
+    const { workspace, sandbox } = useParams();
+    return (
+      <div data-testid="agents">
+        {workspace}/{sandbox ?? 'none'}
+      </div>
+    );
+  };
+  return { __esModule: true, default: MockAgentsPage };
+});
 jest.mock('../../pages/WorkspaceListPage', () => mockPage('workspace-list'));
 jest.mock('../../pages/SandboxDetailPage', () => mockPage('sandbox'));
 jest.mock('../../pages/ProviderDetailPage', () => mockPage('provider'));
@@ -164,7 +178,7 @@ describe('AuthenticatedRoutes', () => {
   it.each([
     ['/sandboxes', 'all-sandboxes'],
     ['/all-workspaces', 'all-workspaces'],
-    ['/proposals', 'proposals'],
+    ['/proposals', 'requests'],
   ])('still serves %s', (route, page) => {
     mockRole = { ...entitledUser(), isPlatformAdmin: true };
     renderAt(route);
@@ -182,18 +196,18 @@ describe('AuthenticatedRoutes', () => {
 
   // Breadcrumb puts the divider on each child after the first, and it counts
   // its children without looking inside a fragment. The workspace is in the
-  // navigation's switcher, so the trail starts at the section.
-  it('leads a sandbox back to the Sandboxes of its workspace', () => {
-    const { container } = renderAt('/workspaces/team-a/sandboxes/sb');
+  // navigation's switcher, so the trail starts at the agent.
+  it('leads the details of an agent back to it', () => {
+    const { container } = renderAt('/workspaces/team-a/sandboxes/sb/details');
 
     const crumbs = screen.getAllByRole('listitem');
     expect(crumbs.map((crumb) => crumb.textContent)).toEqual([
-      'Sandboxes',
       'sb',
+      'All details',
     ]);
-    expect(screen.getByRole('link', { name: 'Sandboxes' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'sb' })).toHaveAttribute(
       'href',
-      '/workspaces/team-a/sandboxes',
+      '/workspaces/team-a/sandboxes/sb',
     );
     expect(
       container.querySelectorAll('.pf-v6-c-breadcrumb__item-divider'),
@@ -201,7 +215,7 @@ describe('AuthenticatedRoutes', () => {
   });
 
   // Each thing of a workspace is a page of its own under it.
-  it.each([['sandboxes'], ['providers'], ['templates'], ['members']])(
+  it.each([['providers'], ['templates'], ['members']])(
     'shows the %s of a workspace on their own route',
     (section) => {
       renderAt(`/workspaces/team-a/${section}`);
@@ -211,10 +225,45 @@ describe('AuthenticatedRoutes', () => {
     },
   );
 
+  it('shows the agents of a workspace, and one of them', () => {
+    const { unmount } = renderAt('/workspaces/team-a/sandboxes');
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/none');
+    unmount();
+    renderAt('/workspaces/team-a/sandboxes/sb?view=files');
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/sb');
+  });
+
+  it('shows the agents as a table when asked to', () => {
+    renderAt('/workspaces/team-a/sandboxes?view=table');
+    expect(screen.getByTestId('workspace')).toHaveTextContent(
+      'team-a/sandboxes',
+    );
+  });
+
+  // The tabs of the page an agent used to have. Its requests are on its own
+  // page now, and the rest is under its details.
+  it('still leads the links to the tabs of an agent somewhere', () => {
+    const { unmount } = renderAt('/workspaces/team-a/sandboxes/sb?tab=logs');
+    expect(screen.getByTestId('sandbox')).toBeInTheDocument();
+    unmount();
+    renderAt('/workspaces/team-a/sandboxes/sb?tab=proposals');
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/sb');
+  });
+
+  it('tells someone who is not a member, instead of showing agents', () => {
+    mockWorkspaceRead = {
+      isLoading: false,
+      isError: true,
+      error: Object.assign(new Error('permission denied'), { status: 403 }),
+    };
+    renderAt('/workspaces/team-a/sandboxes');
+    expect(screen.queryByTestId('agents')).not.toBeInTheDocument();
+    expect(screen.getByTestId('workspace-not-member')).toBeInTheDocument();
+  });
+
   // The bare workspace URL, and the ?tab= links of the one page it used to
   // be, still lead somewhere.
   it.each([
-    ['/workspaces/team-a', 'team-a/sandboxes at /workspaces/team-a/sandboxes'],
     [
       '/workspaces/team-a?tab=providers',
       'team-a/providers at /workspaces/team-a/providers',
@@ -227,31 +276,30 @@ describe('AuthenticatedRoutes', () => {
       '/workspaces/team-a?tab=members',
       'team-a/members at /workspaces/team-a/members',
     ],
-    // Proposals and services moved to each sandbox's page.
-    [
-      '/workspaces/team-a/proposals',
-      'team-a/sandboxes at /workspaces/team-a/sandboxes',
-    ],
-    [
-      '/workspaces/team-a/services',
-      'team-a/sandboxes at /workspaces/team-a/sandboxes',
-    ],
   ])('sends %s to the section it means', (route, shown) => {
     renderAt(route);
     expect(screen.getByTestId('workspace')).toHaveTextContent(shown);
   });
 
-  // Home is where the work is: the sandboxes of the workspace last worked
+  // Proposals and services moved to each agent's page.
+  it.each([
+    ['/workspaces/team-a'],
+    ['/workspaces/team-a/proposals'],
+    ['/workspaces/team-a/services'],
+  ])('sends %s to the agents', (route) => {
+    renderAt(route);
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/none');
+  });
+
+  // Home is where the work is: the agents of the workspace last worked
   // in, or of the first there is.
-  it('lands in the sandboxes of the first workspace', () => {
+  it('lands on the agents of the first workspace', () => {
     mockWorkspaces = [
       { metadata: { name: 'team-a' } },
       { metadata: { name: 'team-b' } },
     ];
     renderAt('/');
-    expect(screen.getByTestId('workspace')).toHaveTextContent(
-      'team-a/sandboxes',
-    );
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/none');
   });
 
   it('lands in the workspace last worked in, when it still exists', () => {
@@ -261,16 +309,12 @@ describe('AuthenticatedRoutes', () => {
     ];
     window.localStorage.setItem('openshell.console.workspace', 'team-b');
     const first = renderAt('/');
-    expect(screen.getByTestId('workspace')).toHaveTextContent(
-      'team-b/sandboxes',
-    );
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-b/none');
     first.unmount();
 
     window.localStorage.setItem('openshell.console.workspace', 'gone');
     renderAt('/no-such-page');
-    expect(screen.getByTestId('workspace')).toHaveTextContent(
-      'team-a/sandboxes',
-    );
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/none');
   });
 
   it('lands on the list that says so when there is no workspace', () => {
@@ -290,19 +334,19 @@ describe('AuthenticatedRoutes', () => {
     const { unmount: unmountAllWorkspaces } = renderAt(
       '/workspaces/all-workspaces',
     );
-    expect(screen.getByTestId('workspace')).toBeInTheDocument();
+    expect(screen.getByTestId('agents')).toBeInTheDocument();
     expect(screen.queryByTestId('all-workspaces')).not.toBeInTheDocument();
     unmountAllWorkspaces();
 
     // Beside /workspaces, not under it: a workspace named "sandboxes" is
-    // still that workspace, and a sandbox detail path is still a sandbox.
+    // still that workspace, and the path of an agent is still that agent.
     const { unmount: unmountWorkspace } = renderAt('/workspaces/sandboxes');
-    expect(screen.getByTestId('workspace')).toBeInTheDocument();
+    expect(screen.getByTestId('agents')).toBeInTheDocument();
     expect(screen.queryByTestId('sandboxes')).not.toBeInTheDocument();
     unmountWorkspace();
 
     renderAt('/workspaces/team-a/sandboxes/agent');
-    expect(screen.getByTestId('sandbox')).toBeInTheDocument();
+    expect(screen.getByTestId('agents')).toHaveTextContent('team-a/agent');
     expect(screen.queryByTestId('sandboxes')).not.toBeInTheDocument();
   });
 

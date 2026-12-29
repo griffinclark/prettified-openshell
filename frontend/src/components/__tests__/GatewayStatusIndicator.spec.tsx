@@ -106,38 +106,28 @@ describe('GatewayStatusIndicator', () => {
   });
 
   it.each([
-    [{ data: answer(true) }, 'healthy', 'Healthy', 'pf-m-green'],
-    [{ data: answer(false) }, 'notHealthy', 'Not healthy', 'pf-m-orange'],
+    [{ data: answer(true) }, 'healthy', 'Connected'],
+    [{ data: answer(false) }, 'notHealthy', 'OpenShell has a problem'],
     [
       { isError: true, error: unreachable },
       'unreachable',
-      'Unreachable',
-      'pf-m-red',
+      'Can’t reach OpenShell',
     ],
-    // Not a state of the gateway, so it has none of the state colours.
-    [{ data: answer() }, 'unknown', 'Unknown', undefined],
-  ])('shows %# in words and in colour', (query, state, label, className) => {
+    [{ data: answer() }, 'unknown', 'Can’t tell if OpenShell is up'],
+  ])('shows %# in words', (query, state, label) => {
     serve(query);
     render(<GatewayStatusIndicator />);
 
     expect(indicator()).toHaveAttribute('data-state', state);
-    // The words carry the state. The colour only repeats it.
     expect(indicator()).toHaveTextContent(label);
-    for (const color of ['pf-m-green', 'pf-m-orange', 'pf-m-red']) {
-      if (color === className) {
-        expect(indicator()).toHaveClass(color);
-      } else {
-        expect(indicator()).not.toHaveClass(color);
-      }
-    }
   });
 
   it('says the gateway is unreachable even while it still holds an older healthy answer', () => {
     serve({ isError: true, error: unreachable, data: answer(true) });
     render(<GatewayStatusIndicator />);
 
-    expect(indicator()).toHaveTextContent('Unreachable');
-    expect(screen.queryByText('Healthy')).not.toBeInTheDocument();
+    expect(indicator()).toHaveTextContent('Can’t reach OpenShell');
+    expect(screen.queryByText('Connected')).not.toBeInTheDocument();
   });
 
   it('shows nothing until there is an answer', () => {
@@ -160,15 +150,15 @@ describe('GatewayStatusIndicator', () => {
     serve({ data: answer(true) });
     rerender(<GatewayStatusIndicator />);
     expect(screen.getByRole('status')).toBe(region);
-    expect(region).toHaveTextContent(/Gateway status:\s*Healthy/);
+    expect(region).toHaveTextContent('Connected');
 
     serve({ isError: true, error: unreachable, data: answer(true) });
     rerender(<GatewayStatusIndicator />);
     expect(screen.getByRole('status')).toBe(region);
-    expect(region).toHaveTextContent(/Gateway status:\s*Unreachable/);
+    expect(region).toHaveTextContent('Can’t reach OpenShell');
 
     serve({ data: answer(true) });
     rerender(<GatewayStatusIndicator />);
-    expect(region).toHaveTextContent(/Gateway status:\s*Healthy/);
+    expect(region).toHaveTextContent('Connected');
   });
 });

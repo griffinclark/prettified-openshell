@@ -96,7 +96,7 @@ func twoWorkspaces(t *testing.T, authMiddleware auth.MiddlewareInterface) (http.
 func listedWorkspaces(t *testing.T, router http.Handler, path string) []string {
 	t.Helper()
 	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+	router.ServeHTTP(recorder, newLocalRequest(http.MethodGet, path, nil))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("GET %s = %d; body: %s", path, recorder.Code, recorder.Body.String())
 	}
@@ -154,12 +154,12 @@ func TestAllWorkspacesRoutes_NeedABearer(t *testing.T) {
 
 	for _, path := range []string{"/api/v1/sandboxes", "/api/v1/providers", "/api/v1/templates", "/api/v1/services"} {
 		anonymous := httptest.NewRecorder()
-		router.ServeHTTP(anonymous, httptest.NewRequest(http.MethodGet, path, nil))
+		router.ServeHTTP(anonymous, newLocalRequest(http.MethodGet, path, nil))
 		if anonymous.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s without a token = %d, want 401", path, anonymous.Code)
 		}
 
-		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request := newLocalRequest(http.MethodGet, path, nil)
 		request.Header.Set("x-forwarded-access-token", "user-token")
 		signedIn := httptest.NewRecorder()
 		router.ServeHTTP(signedIn, request)
@@ -179,7 +179,7 @@ func TestDeleteServiceRoutes(t *testing.T) {
 		"/api/v1/workspaces/team-a/sandboxes/other/services",
 	} {
 		recorder := httptest.NewRecorder()
-		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodDelete, path, nil))
+		router.ServeHTTP(recorder, newLocalRequest(http.MethodDelete, path, nil))
 		if recorder.Code != http.StatusOK {
 			t.Fatalf("DELETE %s = %d; body: %s", path, recorder.Code, recorder.Body.String())
 		}

@@ -901,6 +901,11 @@ export type FeatureFlags = {
   credentialRefresh: boolean;
   services: boolean;
   draftPolicy: boolean;
+  // GET /events reports what changes as it happens. Absent from a BFF behind
+  // an auth proxy, and from an older one.
+  liveUpdates?: boolean;
+  // The Mac app started the BFF: there may be a shell on this Mac.
+  desktop?: boolean;
 };
 
 // The image Create sandbox offers as the default, as the operator stated it
@@ -918,6 +923,9 @@ export type AuthConfig = {
   adminRole?: string;
   userRole?: string;
   logoutUrl?: string;
+  // What to call where the gateway runs its sandboxes. Absent behind an auth
+  // proxy.
+  place?: string;
   features: FeatureFlags;
   // Absent unless the operator set one.
   defaultSandboxImage?: DefaultSandboxImage;
@@ -942,6 +950,53 @@ export type AddMemberRequest = {
 };
 
 // --- Logs (SandboxLogLine) ---
+
+// GET /sandboxes/{name}/files/list — a folder of a sandbox.
+export type FileList = {
+  path: string;
+  entries: FileEntry[];
+  // The folder holds more than was listed.
+  truncated?: boolean;
+};
+
+export type FileEntry = {
+  name: string;
+  kind: 'directory' | 'file' | 'link' | 'other';
+  size: number;
+  modifiedAtMs: number;
+};
+
+// GET /events — the sandboxes and the requests that wait, as they are now.
+export type LiveSnapshot = {
+  // Whether the BFF can reach the gateway. The rest is from before when not.
+  connected: boolean;
+  error?: string;
+  sandboxes: LiveSandbox[];
+  requests: LiveRequest[];
+};
+
+export type LiveSandbox = {
+  workspace: string;
+  name: string;
+  agent: string;
+  phase: string;
+  waiting: number;
+  // Its requests could not be read just now.
+  unreadable?: boolean;
+};
+
+export type LiveRequest = {
+  id: string;
+  workspace: string;
+  sandbox: string;
+  agent: string;
+  host: string;
+  program?: string;
+  reason?: string;
+  caution?: string;
+  port?: number;
+  hits?: number;
+};
 
 export type LogLine = {
   sandboxId?: string;

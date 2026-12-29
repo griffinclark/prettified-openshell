@@ -105,7 +105,7 @@ func TestDraftSummaryRoutes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			router, _ := draftSummaryApp(t, auth.New(auth.Config{Disabled: true}))
 			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			router.ServeHTTP(recorder, newLocalRequest(http.MethodGet, tc.path, nil))
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("GET %s = %d; body: %s", tc.path, recorder.Code, recorder.Body.String())
 			}
@@ -134,7 +134,7 @@ func TestDraftSummaryRoutesRequireAuth(t *testing.T) {
 	router, inbox := draftSummaryApp(t, auth.New(auth.Config{}))
 	for _, path := range []string{"/api/v1/draft-summary", "/api/v1/workspaces/team-a/draft-summary"} {
 		recorder := httptest.NewRecorder()
-		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		router.ServeHTTP(recorder, newLocalRequest(http.MethodGet, path, nil))
 		if recorder.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s without a bearer = %d, want 401", path, recorder.Code)
 		}

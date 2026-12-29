@@ -10,6 +10,7 @@ import type {
   DraftPolicy,
   DraftSummary,
   EffectivePolicy,
+  FileList,
   GatewayCompatibilityInfo,
   GatewayInfo,
   GatewaySettings,
@@ -36,6 +37,7 @@ const days = (n: number) => n * 24 * 60 * 60_000;
 // ---------------------------------------------------------------------------
 
 export const authConfig: AuthConfig = {
+  place: 'This Mac',
   authDisabled: true,
   adminRole: 'admin',
   // As an operator would state it (DEFAULT_SANDBOX_IMAGE): Create sandbox
@@ -643,6 +645,24 @@ const mkLogLines = (sandbox: string): LogLine[] => [
 export const sandboxLogs = (sandbox: string): SandboxLogs => ({
   logs: mkLogLines(sandbox),
   bufferTotal: 10,
+});
+
+// ---------------------------------------------------------------------------
+// Sandbox files
+// ---------------------------------------------------------------------------
+
+// The same few in every folder.
+export const fileList = (path = '/sandbox'): FileList => ({
+  path,
+  entries: [
+    { name: 'src', kind: 'directory', size: 0, modifiedAtMs: now - minutes(9) },
+    {
+      name: 'README.md',
+      kind: 'file',
+      size: 1284,
+      modifiedAtMs: now - minutes(12),
+    },
+  ],
 });
 
 // ---------------------------------------------------------------------------

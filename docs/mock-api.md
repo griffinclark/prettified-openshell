@@ -53,4 +53,5 @@ Every list answers empty and only the `default` workspace a gateway starts with 
 
 - The mock plugin only activates for `GET` requests via the compiled router; `POST`/`PUT`/`DELETE` return generic success stubs so UI actions (create, delete, etc.) don't error out, but they don't mutate the in-memory data.
 - Timestamps use `Date.now()` offsets so data always looks fresh.
+- There is no stream of events and no Mac app behind the mock: the pages poll, and the shells do not open.
 - The plugin has zero effect when `MOCK_API` is not set to `true`.

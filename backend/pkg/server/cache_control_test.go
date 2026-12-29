@@ -42,7 +42,7 @@ func TestAPIResponsesAreNoStore(t *testing.T) {
 	for _, tc := range apiTests {
 		t.Run(tc.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(tc.method, tc.path, nil))
+			router.ServeHTTP(recorder, newLocalRequest(tc.method, tc.path, nil))
 			if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
 				t.Errorf("%s %s (status %d): Cache-Control = %q, want no-store", tc.method, tc.path, recorder.Code, got)
 			}
@@ -52,7 +52,7 @@ func TestAPIResponsesAreNoStore(t *testing.T) {
 	for _, path := range []string{"/", "/app.js", "/workspaces/team-a"} {
 		t.Run("static "+path, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+			router.ServeHTTP(recorder, newLocalRequest(http.MethodGet, path, nil))
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("GET %s = %d, want 200", path, recorder.Code)
 			}
@@ -71,7 +71,7 @@ func TestNoStoreLeavesAHandlersOwnCacheControl(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	recorder := httptest.NewRecorder()
-	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler.ServeHTTP(recorder, newLocalRequest(http.MethodGet, "/", nil))
 	if got := recorder.Header().Get("Cache-Control"); got != "no-cache, no-transform" {
 		t.Errorf("Cache-Control = %q, want the handler's own", got)
 	}

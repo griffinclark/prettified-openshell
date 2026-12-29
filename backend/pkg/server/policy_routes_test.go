@@ -37,7 +37,7 @@ func TestPolicyRoutesAreMounted(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))
+			router.ServeHTTP(recorder, newLocalRequest(tc.method, tc.path, strings.NewReader(tc.body)))
 
 			if recorder.Code != http.StatusBadRequest {
 				t.Fatalf("%s %s = %d, want the handler's 400; body: %s", tc.method, tc.path, recorder.Code, recorder.Body.String())
@@ -57,7 +57,7 @@ func TestPolicyRoutesAreMounted(t *testing.T) {
 	// the same, which the router's plain-text 404 is not.
 	t.Run("effective", func(t *testing.T) {
 		recorder := httptest.NewRecorder()
-		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, sandbox+"/policy/effective", nil))
+		router.ServeHTTP(recorder, newLocalRequest(http.MethodGet, sandbox+"/policy/effective", nil))
 		if got := recorder.Header().Get("Content-Type"); got != "application/json" {
 			t.Fatalf("GET %s/policy/effective = %d with Content-Type %q, want the handler's JSON; body: %s",
 				sandbox, recorder.Code, got, recorder.Body.String())

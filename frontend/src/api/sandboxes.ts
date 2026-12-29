@@ -25,6 +25,7 @@ import {
   type CreateSandboxRequest,
   type DeleteResult,
   type ExposeServiceRequest,
+  type FileList,
   type LogFilters,
   type LogLine,
   type Provider,
@@ -127,12 +128,17 @@ export const resumeSandbox = (
     options,
   );
 
+export const sandboxListQuery = (
+  workspace: string,
+  labelSelector?: string,
+) => ({
+  queryKey: sandboxKeys.list(workspace, labelSelector),
+  queryFn: () => listSandboxes(workspace, labelSelector),
+  refetchInterval: SANDBOX_POLL_MS,
+});
+
 export const useSandboxes = (workspace: string, labelSelector?: string) =>
-  useQuery({
-    queryKey: sandboxKeys.list(workspace, labelSelector),
-    queryFn: () => listSandboxes(workspace, labelSelector),
-    refetchInterval: SANDBOX_POLL_MS,
-  });
+  useQuery(sandboxListQuery(workspace, labelSelector));
 
 export const useSandbox = (workspace: string, name: string) =>
   useQuery({
@@ -606,6 +612,18 @@ export const uploadFile = async (
     request.send(formData);
   });
 };
+
+// A folder of a sandbox. Without a path, the one its commands start in. Read
+// when it is opened and not polled: each read runs a command in the sandbox.
+export const useFiles = (workspace: string, name: string, path?: string) =>
+  useQuery({
+    queryKey: sandboxKeys.files(workspace, name, path),
+    queryFn: () =>
+      get<FileList>(
+        `/api/v1/workspaces/${encodeURIComponent(workspace)}/sandboxes/${encodeURIComponent(name)}/files/list${path ? `?path=${encodeURIComponent(path)}` : ''}`,
+      ),
+    retry: false,
+  });
 
 export type DownloadedFile = {
   fileName: string;

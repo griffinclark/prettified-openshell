@@ -134,6 +134,9 @@ func sessionFor(start *startMessage) ([]string, []openshell.ExecOptions) {
 	}}
 }
 
+// maxQueuedInput is how many messages wait for a session that takes none.
+const maxQueuedInput = 1024
+
 type TerminalHandler struct {
 	svc services.ExecServiceInterface
 }
@@ -256,22 +259,57 @@ func (h *TerminalHandler) Terminal(w http.ResponseWriter, r *http.Request) {
 	defer session.Close()
 	slog.Info("interactive session opened, entering relay loop")
 
+	relayTerminal(ctx, cancel, ws, session)
+}
+
+// relayTerminal carries a session over a WebSocket until either ends: output
+// as binary frames, input as whatever arrives, and resize messages as such.
+func relayTerminal(ctx context.Context, cancel context.CancelFunc, ws *websocket.Conn, session openshell.InteractiveSession) {
 	go relaySessionToWS(ws, session, cancel)
 
-	for {
+	// On its own: a session that takes no input must not keep the end of the
+	// WebSocket from being noticed.
+	input := make(chan func() error, maxQueuedInput)
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case give := <-input:
+				if err := give(); err != nil && err != io.EOF {
+					cancel()
+					_ = ws.Close()
+					return
+				}
+			}
+		}
+	}()
+
+	for ctx.Err() == nil {
 		msgType, data, readErr := ws.ReadMessage()
 		if readErr != nil {
 			cancel()
 			return
 		}
+		give := func() error {
+			_, err := session.Write(data)
+			return err
+		}
 		if msgType == websocket.TextMessage {
 			var resize resizeMessage
 			if json.Unmarshal(data, &resize) == nil && resize.Type == "resize" {
-				_ = session.Resize(resize.Cols, resize.Rows)
-				continue
+				give = func() error {
+					_ = session.Resize(resize.Cols, resize.Rows)
+					return nil
+				}
 			}
 		}
-		if _, writeErr := session.Write(data); writeErr != nil && writeErr != io.EOF {
+		select {
+		case input <- give:
+		default:
+			_ = ws.WriteControl(websocket.CloseMessage,
+				websocket.FormatCloseMessage(websocket.CloseInternalServerErr, "the terminal takes no more input"),
+				time.Now().Add(time.Second))
 			cancel()
 			return
 		}

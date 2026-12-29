@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 let mockIsPlatformAdmin = false;
@@ -10,6 +10,7 @@ jest.mock('../../api/gateway', () => ({
 }));
 jest.mock('../../api/auth', () => ({
   useCurrentUser: () => ({ data: { subject: 'user-1', roles: [] } }),
+  useAuthConfig: () => ({ data: { place: 'This Mac' } }),
   useFeatureFlags: () => ({ globalPolicy: true, settings: true }),
 }));
 jest.mock('../../api/rbac', () => ({
@@ -19,29 +20,25 @@ jest.mock('../../api/rbac', () => ({
     isUnentitled: false,
   }),
 }));
-// The shell counts the rules waiting for a decision for its Proposals badge.
+// The shell counts the rules waiting for a decision for its Requests entry.
 jest.mock('../../api/draftSummary', () => ({
-  useAllWorkspacesDraftSummary: () => ({ totalPending: 0 }),
-}));
-// The shell counts sandboxes and workspaces for their nav badges. None here.
-jest.mock('../../api/allWorkspaces', () => ({
-  useAllSandboxes: () => ({ data: [] }),
+  useAllWorkspacesDraftSummary: () => ({ totalPending: 0, items: [] }),
+  useWorkspacesDraftSummaries: () => ({ totalPending: 0, items: [] }),
 }));
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: [] }),
 }));
-jest.mock('../theme', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: jest.fn() }),
-}));
-// Jest resolves the "~/" alias before it reaches the "*.svg" stub, so the two
-// logos would otherwise be parsed as JavaScript.
-jest.mock('~/assets/openshell-logo.svg', () => ({
+// The shells have their own tests.
+jest.mock('../../frame/FrameDock', () => ({
   __esModule: true,
-  default: 'openshell-logo.svg',
+  default: () => null,
 }));
-jest.mock('~/assets/openshell-logo-dark.svg', () => ({
-  __esModule: true,
-  default: 'openshell-logo-dark.svg',
+// So has the stream of live updates.
+jest.mock('../../frame/live', () => ({
+  LiveProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+  useLive: () => undefined,
 }));
 
 import AppLayout from '../AppLayout';
@@ -85,7 +82,7 @@ const renderShell = (page: React.ReactNode = <h1>Workspaces</h1>) =>
     </MemoryRouter>,
   );
 
-const masthead = () => within(screen.getByRole('banner'));
+const health = () => screen.getByTestId('gateway-status-indicator');
 
 // The TUI shows the gateway's health to every user. The dashboard showed it
 // on the Gateway page only, which a user who is not a platform admin cannot
@@ -97,7 +94,7 @@ describe('AppLayout gateway health', () => {
     refuseGatewayInfo();
   });
 
-  it('shows the health in the masthead to a user who is not a platform admin', () => {
+  it('shows the health to a user who is not a platform admin', () => {
     answerHealth(true);
     renderShell();
 
@@ -105,12 +102,10 @@ describe('AppLayout gateway health', () => {
     // it to this user: the shell does not ask for it at all...
     expect(mockUseGatewayInfo).not.toHaveBeenCalled();
     // ...and the health is there all the same.
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Healthy');
+    expect(health()).toHaveTextContent('Connected');
     // The Gateway page is still not offered to this user.
     expect(
-      screen.queryByRole('link', { name: 'Gateway' }),
+      screen.queryByRole('link', { name: 'This Mac' }),
     ).not.toBeInTheDocument();
   });
 
@@ -119,9 +114,7 @@ describe('AppLayout gateway health', () => {
     answerHealth(false);
     renderShell();
 
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Not healthy');
+    expect(health()).toHaveTextContent('OpenShell has a problem');
   });
 
   it('says the gateway is unreachable when the health request fails for that reason', () => {
@@ -141,9 +134,7 @@ describe('AppLayout gateway health', () => {
     });
     renderShell();
 
-    expect(
-      masthead().getByTestId('gateway-status-indicator'),
-    ).toHaveTextContent('Unreachable');
+    expect(health()).toHaveTextContent('Can’t reach OpenShell');
   });
 
   // The shell stays mounted while the routes change under it, so the status

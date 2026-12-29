@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import type { GatewayCompatibility } from '../../types';
@@ -14,31 +14,26 @@ jest.mock('../../api/auth', () => ({
   useFeatureFlags: () => ({ globalPolicy: true, settings: true }),
 }));
 // Real useUserRole — badge/nav cases set roles on useCurrentUser below.
-// The shell counts the rules waiting for a decision for its Proposals badge.
-// Nothing is pending here; AppLayout.navigation.spec covers the badge itself.
+// The shell counts the rules waiting for a decision for its Requests entry.
+// Nothing is pending here; AppLayout.navigation.spec covers the count itself.
 jest.mock('../../api/draftSummary', () => ({
   useAllWorkspacesDraftSummary: () => ({ totalPending: 0, items: [] }),
-  useWorkspaceDraftSummary: () => ({ totalPending: 0, items: [] }),
-}));
-// The shell counts sandboxes and workspaces for their nav badges. None here.
-jest.mock('../../api/allWorkspaces', () => ({
-  useAllSandboxes: () => ({ data: [] }),
+  useWorkspacesDraftSummaries: () => ({ totalPending: 0, items: [] }),
 }));
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: [] }),
 }));
-jest.mock('../theme', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: jest.fn() }),
-}));
-// Jest resolves the "~/" alias before it reaches the "*.svg" stub, so the two
-// logos would otherwise be parsed as JavaScript.
-jest.mock('~/assets/openshell-logo.svg', () => ({
+// The shells have their own tests.
+jest.mock('../../frame/FrameDock', () => ({
   __esModule: true,
-  default: 'openshell-logo.svg',
+  default: () => null,
 }));
-jest.mock('~/assets/openshell-logo-dark.svg', () => ({
-  __esModule: true,
-  default: 'openshell-logo-dark.svg',
+// So has the stream of live updates.
+jest.mock('../../frame/live', () => ({
+  LiveProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+  useLive: () => undefined,
 }));
 // The commit a build is made from is compiled in by Vite, so here it is set
 // per test: '' is a build nobody told, which is also what Jest sees.
@@ -113,19 +108,10 @@ const renderShell = (route: string, page: React.ReactNode) =>
   );
 
 // An entry of the sidebar, by its label. A link and not its text: the page
-// heading carries the same words as the entry that led to it ("Workspaces"),
-// and jsdom has no width, so the collapsed sidebar is out of the
-// accessibility tree.
+// heading carries the same words as the entry that led to it.
 const navLink = (name: string) =>
-  within(screen.getByLabelText('Primary navigation')).getByRole('link', {
-    name,
-    hidden: true,
-  });
-
-const missingNavLink = (name: string) =>
   within(screen.getByLabelText('Primary navigation')).queryByRole('link', {
     name,
-    hidden: true,
   });
 
 // A page as every routed page starts: its own level 1 heading.
@@ -147,9 +133,6 @@ describe('AppLayout role badge', () => {
     mockUser({ roles: ['user'] });
     renderShell('/workspaces', page);
 
-    expect(screen.getByTestId('role-badge-region')).toHaveTextContent(
-      /Role:\s*Standard user/,
-    );
     expect(screen.getByTestId('role-badge')).toHaveTextContent('Standard user');
   });
 
@@ -157,9 +140,6 @@ describe('AppLayout role badge', () => {
     mockUser({ roles: ['admin'] });
     renderShell('/workspaces', page);
 
-    expect(screen.getByTestId('role-badge-region')).toHaveTextContent(
-      /Role:\s*Platform admin/,
-    );
     expect(screen.getByTestId('role-badge')).toHaveTextContent(
       'Platform admin',
     );
@@ -203,35 +183,23 @@ describe('AppLayout platform-admin gating', () => {
     mockUser({ roles: ['user'] });
   });
 
-  // The platform's pages, the Workspaces list among them, are a platform
-  // admin's. Anyone else reaches their workspaces from the switcher.
   it('hides the platform pages from a User', () => {
     renderShell('/workspaces', page);
 
-    expect(missingNavLink('Workspaces')).not.toBeInTheDocument();
-    expect(missingNavLink('Gateway')).not.toBeInTheDocument();
-    expect(missingNavLink('Global policy')).not.toBeInTheDocument();
-    expect(missingNavLink('Settings')).not.toBeInTheDocument();
+    expect(navLink('Workspaces')).toBeInTheDocument();
+    expect(navLink('OpenShell')).not.toBeInTheDocument();
+    expect(navLink('Rules for every agent')).not.toBeInTheDocument();
+    expect(navLink('Settings')).not.toBeInTheDocument();
   });
 
-  it('shows Gateway, Global policy, and Settings nav for a Platform Admin', () => {
+  it('shows them to a Platform Admin', () => {
     mockUser({ roles: ['admin'] });
     renderShell('/workspaces', page);
 
-    expect(navLink('Gateway')).toBeInTheDocument();
-    expect(navLink('Global policy')).toBeInTheDocument();
+    // Where the server has no name for the place, the product's own.
+    expect(navLink('OpenShell')).toBeInTheDocument();
+    expect(navLink('Rules for every agent')).toBeInTheDocument();
     expect(navLink('Settings')).toBeInTheDocument();
-  });
-
-  // Home is the same for everyone: the route there leads to the sandboxes
-  // of the workspace last worked in.
-  it.each([['user'], ['admin']])('points the logo home for a %s', (role) => {
-    mockUser({ roles: [role] });
-    renderShell('/workspaces', page);
-
-    expect(
-      screen.getByAltText('OpenShell Dashboard').closest('a'),
-    ).toHaveAttribute('href', '/');
   });
 });
 
@@ -369,15 +337,9 @@ describe('AppLayout gateway compatibility notice', () => {
 // What identifies a build to the person looking at it. An image is built
 // before any release is cut, so it has no version number of its own.
 describe('AppLayout About dialog', () => {
-  const openAbout = async () => {
-    // The menu positions itself a tick after it opens and again after it
-    // closes; act() waits for both, so neither lands outside the test.
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('help-menu'));
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByRole('menuitem', { name: 'About' }));
-    });
+  const openAbout = () => {
+    fireEvent.click(screen.getByTestId('frame-menu'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'About' }));
     return screen.getByRole('dialog');
   };
 
@@ -389,9 +351,9 @@ describe('AppLayout About dialog', () => {
     mockUser({ roles: ['user'] });
   });
 
-  it('shows the gateway release line the dashboard is built for', async () => {
+  it('shows the gateway release line the dashboard is built for', () => {
     renderShell('/workspaces', page);
-    const about = await openAbout();
+    const about = openAbout();
 
     expect(within(about).getByText('Built for gateway')).toBeInTheDocument();
     expect(within(about).getByTestId('about-gateway-line')).toHaveTextContent(
@@ -399,10 +361,10 @@ describe('AppLayout About dialog', () => {
     );
   });
 
-  it('shows the commit the build is made from when the build knows it', async () => {
+  it('shows the commit the build is made from when the build knows it', () => {
     mockBuild.commit = 'a3d90c7';
     renderShell('/workspaces', page);
-    const about = await openAbout();
+    const about = openAbout();
 
     expect(within(about).getByText('Dashboard commit')).toBeInTheDocument();
     expect(
@@ -412,9 +374,9 @@ describe('AppLayout About dialog', () => {
 
   // An image built with no build args: the line still comes from the BFF,
   // and nothing is said about a commit.
-  it('says nothing about a commit when the build was not told one', async () => {
+  it('says nothing about a commit when the build was not told one', () => {
     renderShell('/workspaces', page);
-    const about = await openAbout();
+    const about = openAbout();
 
     expect(within(about).getByTestId('about-gateway-line')).toHaveTextContent(
       '0.1.x',
@@ -427,10 +389,10 @@ describe('AppLayout About dialog', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('never shows a made-up version number', async () => {
+  it('never shows a made-up version number', () => {
     mockBuild.commit = 'a3d90c7';
     renderShell('/workspaces', page);
-    const about = await openAbout();
+    const about = openAbout();
 
     expect(
       within(about).queryByText('Dashboard version'),
@@ -438,11 +400,11 @@ describe('AppLayout About dialog', () => {
     expect(about).not.toHaveTextContent(/semantically-released|0\.0\.0/);
   });
 
-  it('says the line is unknown when the BFF has none, or has not answered', async () => {
+  it('says the line is unknown when the BFF has none, or has not answered', () => {
     mockVerdict('0.1.3', { status: 'unknown' });
     const { unmount } = renderShell('/workspaces', page);
     expect(
-      within(await openAbout()).getByTestId('about-gateway-line'),
+      within(openAbout()).getByTestId('about-gateway-line'),
     ).toHaveTextContent('Unknown');
     unmount();
 
@@ -453,16 +415,16 @@ describe('AppLayout About dialog', () => {
     });
     renderShell('/workspaces', page);
     expect(
-      within(await openAbout()).getByTestId('about-gateway-line'),
+      within(openAbout()).getByTestId('about-gateway-line'),
     ).toHaveTextContent('Unknown');
   });
 
   // The gateway refuses GET /gateway to anyone but a platform admin. The line
   // is read from the route every signed-in user may call, and the shell never
   // asks for gateway info at all.
-  it('shows the line to a user whose gateway-info request is refused', async () => {
+  it('shows the line to a user whose gateway-info request is refused', () => {
     renderShell('/workspaces', page);
-    const about = await openAbout();
+    const about = openAbout();
 
     expect(mockUseGatewayInfo).not.toHaveBeenCalled();
     expect(within(about).getByTestId('about-gateway-line')).toHaveTextContent(

@@ -145,14 +145,14 @@ const GlobalPolicyPage: React.FC = () => {
     <>
       <PageSection>
         <Title headingLevel="h1" className="pf-v6-u-mb-sm">
-          Global policy
+          Rules for every agent
         </Title>
         <Content component="p">
-          While set, a global policy replaces the policy of every sandbox on the
-          gateway. It isn&apos;t merged with them or added as a limit: each
-          sandbox enforces exactly the global policy, so its providers&apos;
-          endpoints and approved proposals stop applying until the global policy
-          is deleted.
+          The command line calls this the global policy. While set, it replaces
+          the policy of every sandbox on the gateway. It isn&apos;t merged with
+          them or added as a limit: each sandbox enforces exactly the global
+          policy, so its providers&apos; endpoints and approved proposals stop
+          applying until the global policy is deleted.
         </Content>
       </PageSection>
       <PageSection>

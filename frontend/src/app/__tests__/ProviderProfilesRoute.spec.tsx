@@ -13,6 +13,7 @@ jest.mock('../../api/rbac', () => ({
   }),
 }));
 jest.mock('../../api/auth', () => ({
+  useAuthConfig: () => ({ data: { authDisabled: false } }),
   useCurrentUser: () => ({
     data: { subject: 'user-1', roles: ['openshell-user'] },
   }),
@@ -25,6 +26,7 @@ jest.mock('../../api/gateway', () => ({
 // The shell counts the rules waiting for a decision for its Proposals badge.
 jest.mock('../../api/draftSummary', () => ({
   useAllWorkspacesDraftSummary: () => ({ totalPending: 0, items: [] }),
+  useWorkspacesDraftSummaries: () => ({ totalPending: 0, items: [] }),
   useWorkspaceDraftSummary: () => ({ totalPending: 0, items: [] }),
 }));
 // The shell counts sandboxes and workspaces for their nav badges. The real
@@ -37,16 +39,17 @@ jest.mock('../../api/allWorkspaces', () => ({
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: () => ({ data: [] }),
 }));
-jest.mock('../theme', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: jest.fn() }),
-}));
-jest.mock('~/assets/openshell-logo.svg', () => ({
+// The shells have their own tests.
+jest.mock('../../frame/FrameDock', () => ({
   __esModule: true,
-  default: 'openshell-logo.svg',
+  default: () => null,
 }));
-jest.mock('~/assets/openshell-logo-dark.svg', () => ({
-  __esModule: true,
-  default: 'openshell-logo-dark.svg',
+// So has the stream of live updates.
+jest.mock('../../frame/live', () => ({
+  LiveProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+  useLive: () => undefined,
 }));
 
 // The pages fetch their own data and have their own specs. Here each one only
@@ -78,13 +81,8 @@ const renderAt = (route: string) =>
     </MemoryRouter>,
   );
 
-// The sidebar is collapsed at the width of the test window, which hides it
-// from the accessibility tree without taking it out of the page.
 const nav = () =>
-  screen.getByRole('navigation', {
-    name: 'Primary navigation',
-    hidden: true,
-  });
+  screen.getByRole('navigation', { name: 'Primary navigation' });
 
 // The platform's provider profiles are a platform-admin page, registered and
 // gated the way Global policy and Settings are.
@@ -94,8 +92,7 @@ describe('the provider profiles page', () => {
     renderAt('/provider-profiles');
 
     const link = within(nav()).getByRole('link', {
-      name: 'Platform provider profiles',
-      hidden: true,
+      name: 'Shared types',
     });
     expect(link).toHaveAttribute('href', '/provider-profiles');
     expect(link).toHaveAttribute('aria-current', 'page');
@@ -108,8 +105,7 @@ describe('the provider profiles page', () => {
 
     expect(
       within(nav()).queryByRole('link', {
-        name: 'Platform provider profiles',
-        hidden: true,
+        name: 'Shared connection types',
       }),
     ).not.toBeInTheDocument();
     expect(

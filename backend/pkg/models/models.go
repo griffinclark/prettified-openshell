@@ -512,6 +512,22 @@ type GatewayHealth struct {
 const GatewayStatusHealthy = "HEALTHY"
 
 // FeatureFlags controls which optional features the frontend should render.
+// FileList is what a folder of a sandbox holds.
+type FileList struct {
+	Path    string      `json:"path"`
+	Entries []FileEntry `json:"entries"`
+	// Truncated says that the folder holds more than was listed.
+	Truncated bool `json:"truncated,omitempty"`
+}
+
+// FileEntry is one thing in a folder. Kind is directory, file, link or other.
+type FileEntry struct {
+	Name         string `json:"name"`
+	Kind         string `json:"kind"`
+	Size         int64  `json:"size"`
+	ModifiedAtMs int64  `json:"modifiedAtMs"`
+}
+
 type FeatureFlags struct {
 	Terminal          bool `json:"terminal"`
 	FileTransfer      bool `json:"fileTransfer"`
@@ -520,4 +536,9 @@ type FeatureFlags struct {
 	CredentialRefresh bool `json:"credentialRefresh"`
 	Services          bool `json:"services"`
 	DraftPolicy       bool `json:"draftPolicy"`
+	// LiveUpdates says that the BFF follows the gateway and streams what
+	// changes, so the UI need not wait for its next poll.
+	LiveUpdates bool `json:"liveUpdates"`
+	// Desktop says that the page is in the Mac app's window.
+	Desktop bool `json:"desktop"`
 }

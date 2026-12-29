@@ -4,6 +4,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -66,9 +67,9 @@ func newInboundServer(addr string, handler http.Handler) *http.Server {
 	}
 }
 
-func serveInbound(server *http.Server, certFile, keyFile string) error {
+func serveInbound(server *http.Server, listener net.Listener, certFile, keyFile string) error {
 	if inboundTLSConfigured(certFile, keyFile) {
-		return server.ListenAndServeTLS(certFile, keyFile)
+		return server.ServeTLS(listener, certFile, keyFile)
 	}
-	return server.ListenAndServe()
+	return server.Serve(listener)
 }

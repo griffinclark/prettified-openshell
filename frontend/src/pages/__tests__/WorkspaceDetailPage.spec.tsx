@@ -110,10 +110,10 @@ describe('WorkspaceDetailPage', () => {
   // Each thing of a workspace is a page of its own: its name as the heading,
   // the workspace beside it, and that thing's list.
   it.each([
-    ['sandboxes', 'Sandboxes', 'sandbox-list'],
-    ['providers', 'Providers', 'provider-list'],
+    ['sandboxes', 'Agents', 'sandbox-list'],
+    ['providers', 'Connections', 'provider-list'],
     ['templates', 'Templates', 'templates-tab'],
-    ['members', 'Members', 'member-list'],
+    ['members', 'People', 'member-list'],
   ] as const)('shows the %s of the workspace', (section, title, testId) => {
     renderSection(section);
 
@@ -141,7 +141,7 @@ describe('WorkspaceDetailPage', () => {
   it('gives the provider profiles a page of their own', () => {
     renderSection('profiles');
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Provider profiles' }),
+      screen.getByRole('heading', { level: 1, name: 'Connection types' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('profiles-tab')).toBeInTheDocument();
   });

@@ -33,3 +33,7 @@ frontend/cypress/screenshots/
 
 # compat stack rendered config
 deploy/ci/.rendered/
+
+# The Mac app
+mac/.build/
+mac/build/

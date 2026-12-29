@@ -29,7 +29,7 @@ func getGateway(t *testing.T, reported string, configure func(*App)) map[string]
 	}
 
 	recorder := httptest.NewRecorder()
-	app.Routes().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/gateway", nil))
+	app.Routes().ServeHTTP(recorder, newLocalRequest(http.MethodGet, "/api/v1/gateway", nil))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("GET /api/v1/gateway = %d; body: %s", recorder.Code, recorder.Body.String())
 	}
@@ -101,7 +101,7 @@ func TestGatewayCompatibilityRoute_ServesUsersWithoutTheAdminRole(t *testing.T) 
 	router := app.Routes()
 
 	get := func(path, token string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request := newLocalRequest(http.MethodGet, path, nil)
 		if token != "" {
 			request.Header.Set("x-forwarded-access-token", token)
 		}
@@ -156,7 +156,7 @@ func TestGatewayCompatibilityRoute_UsesTheBuiltInLine(t *testing.T) {
 	app := NewApp(sdk, nil, auth.New(auth.Config{Disabled: true}), "", models.AuthConfigResponse{AuthDisabled: true})
 
 	recorder := httptest.NewRecorder()
-	app.Routes().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/gateway/compatibility", nil))
+	app.Routes().ServeHTTP(recorder, newLocalRequest(http.MethodGet, "/api/v1/gateway/compatibility", nil))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("GET /api/v1/gateway/compatibility = %d; body: %s", recorder.Code, recorder.Body.String())
 	}

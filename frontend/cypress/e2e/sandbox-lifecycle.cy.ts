@@ -4,7 +4,7 @@ describe('Sandbox Lifecycle', () => {
   beforeEach(() => {
     interceptAll();
     cy.login();
-    cy.visit('/workspaces/default');
+    cy.visit('/workspaces/default/sandboxes?view=table');
     cy.wait('@authConfig');
     cy.wait('@whoami');
     cy.wait('@listSandboxes').its('request.query.pageSize').should('eq', '10');
@@ -26,10 +26,10 @@ describe('Sandbox Lifecycle', () => {
     cy.get('[data-testid="sandbox-status-my-agent"]').should('not.be.empty');
   });
 
-  it('opens Create sandbox as a page', () => {
+  it('opens New agent as a page', () => {
     cy.get('[data-testid="create-sandbox"]').click();
     cy.url().should('include', '/workspaces/default/create-sandbox');
-    cy.contains('h1', 'Create sandbox').should('be.visible');
+    cy.contains('h1', 'New agent').should('be.visible');
   });
 
   it('fills and submits create sandbox form', () => {

@@ -1,40 +1,46 @@
 export default {
+  // The names in the sidebar, which the pages they lead to carry too. The
+  // command line's own names are in the comments.
   nav: {
-    gateway: 'Gateway',
-    // The heading over the platform admin's pages.
-    platform: 'Platform',
-    proposals: 'Proposals',
-    sandboxes: 'Sandboxes',
-    // Named as its page is: the workspace's own entry is "Provider profiles".
-    providerProfiles: 'Platform provider profiles',
-    globalPolicy: 'Global policy',
-    settings: 'Settings',
-    providers: 'Providers',
-    profiles: 'Provider profiles',
+    agentsGroup: 'Agents',
+    // Proposals, or draft policy.
+    proposals: 'Requests',
+    proposalsWaiting: 'Requests, {{count}} waiting',
+    // Sandboxes.
+    sandboxes: 'Agents',
     templates: 'Templates',
-    members: 'Members',
-    // The switcher above the workspace's entries.
+    accessGroup: 'Access',
+    // Providers.
+    providers: 'Connections',
+    // Provider profiles: a workspace's own, and the platform's.
+    profiles: 'Connection types',
+    providerProfiles: 'Shared types',
+    // The gateway-global policy.
+    globalPolicy: 'Rules for every agent',
+    // Over the gateway's entry, which is named after where it runs.
+    placeGroup: 'Runs on',
+    generalGroup: 'General',
+    workspaces: 'Workspaces',
+    members: 'People',
+    settings: 'Settings',
+    // The switcher above the entries.
     workspace: 'Workspace',
     selectWorkspace: 'Select workspace',
     // The switcher's last entry, which leads to the list of workspaces.
     allWorkspaces: 'All workspaces',
     primary: 'Primary navigation',
-    global: 'Global navigation',
   },
   header: {
-    actions: 'Header actions',
-    themeToLight: 'Switch to light theme',
-    themeToDark: 'Switch to dark theme',
-    help: 'Help',
+    more: 'More',
     about: 'About',
-    // What the badge beside it is the value of — same form as gatewayHealth.label.
-    roleLabel: 'Role:',
     roleAdmin: 'Platform admin',
     roleUser: 'Standard user',
     userFallback: 'User',
     copySubject: 'Copy my subject ID',
     identity: 'My identity',
     logOut: 'Log out',
+    alertsOff: 'Alerts are off',
+    alertsOffHint: 'Turn them on in System Settings',
   },
   identity: {
     title: 'Signed-in identity',
@@ -46,8 +52,7 @@ export default {
     none: 'None',
     close: 'Close',
   },
-  // The About dialog, from the masthead's help menu, and the masthead logo's
-  // alt text.
+  // The About dialog, from the menu under the navigation.
   about: {
     productName: 'OpenShell Dashboard',
     trademark: 'Apache-2.0 license.',
@@ -70,16 +75,12 @@ export default {
       body: "This dashboard is built for OpenShell gateway {{line}}.x. This gateway reports {{version}}. Pages might fail to load or show errors that don't explain the cause. Use a gateway {{line}}.x release, or a dashboard release built for gateway {{version}}.",
     },
   },
-  // What the gateway's own health check says, shown in the masthead.
+  // What the gateway's own health check says, shown under the navigation.
   gatewayHealth: {
-    // What the label beside it is the value of. The states are in sentence
-    // case: the region they sit in is announced on every change, and some
-    // screen readers spell out text in capitals letter by letter.
-    label: 'Gateway status:',
-    healthy: 'Healthy',
-    notHealthy: 'Not healthy',
-    unreachable: 'Unreachable',
-    unknown: 'Unknown',
+    healthy: 'Connected',
+    notHealthy: 'OpenShell has a problem',
+    unreachable: 'Can’t reach OpenShell',
+    unknown: 'Can’t tell if OpenShell is up',
   },
   logs: {
     autoRefresh: 'Auto-refresh',
@@ -114,8 +115,8 @@ export default {
   },
   // The platform's provider profiles page.
   providerProfiles: {
-    title: 'Platform provider profiles',
+    title: 'Shared connection types',
     description:
-      "Platform provider profiles, for connecting sandboxes to external services such as LLM inference backends, code repositories or enterprise APIs. Every workspace can create providers from them and attach those to its sandboxes. A workspace's own profile with the same ID takes precedence there.",
+      "What connections are made from, for every workspace: models, code hosts and other services. A workspace's own type with the same ID takes precedence there. The command line calls these platform provider profiles.",
   },
 } as const;

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -15,6 +16,8 @@ import (
 	"github.com/gorilla/websocket"
 
 	openshell "github.com/ai-openshell/sdk-go/openshell/v1"
+
+	"github.com/ai-openshell/console/backend/pkg/services"
 )
 
 func TestCheckWebSocketOrigin(t *testing.T) {
@@ -435,4 +438,71 @@ func TestTerminalReportsTheExitCode(t *testing.T) {
 	if closeErr.Code != websocket.CloseNormalClosure || closeErr.Text != "3" {
 		t.Errorf("closed with %d %q, want %d and the exit code %q", closeErr.Code, closeErr.Text, websocket.CloseNormalClosure, "3")
 	}
+}
+
+// stuckSession takes no input until it is closed.
+type stuckSession struct {
+	mockInteractiveSession
+	closing sync.Once
+	ended   chan struct{}
+}
+
+func (s *stuckSession) Read([]byte) (int, error) {
+	<-s.ended
+	return 0, io.EOF
+}
+
+func (s *stuckSession) Write([]byte) (int, error) {
+	<-s.ended
+	return 0, io.EOF
+}
+
+func (s *stuckSession) Close() error {
+	s.closing.Do(func() { close(s.ended) })
+	return nil
+}
+
+func dialStuck(t *testing.T) (*stuckSession, *websocket.Conn) {
+	t.Helper()
+	session := &stuckSession{ended: make(chan struct{})}
+	sdk := &mockSDK{}
+	sdk.exec.interactiveFn = func(context.Context, string, string, []string, uint32, uint32, ...openshell.ExecOptions) (openshell.InteractiveSession, error) {
+		return session, nil
+	}
+	server := httptest.NewServer(http.HandlerFunc(NewTerminalHandler(services.NewExecService(sdk.Exec())).Terminal))
+	t.Cleanup(server.Close)
+	ws, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return session, ws
+}
+
+func TestTerminalThatTakesNoInputEndsWithItsTab(t *testing.T) {
+	session, ws := dialStuck(t)
+	send(t, ws, "ls\n")
+	send(t, ws, "ls\n")
+	_ = ws.Close()
+	select {
+	case <-session.ended:
+	case <-time.After(5 * time.Second):
+		t.Error("the session is still open")
+	}
+}
+
+func TestTerminalThatTakesNoInputIsGivenUp(t *testing.T) {
+	session, ws := dialStuck(t)
+	defer func() { _ = ws.Close() }()
+	for range maxQueuedInput + 2 {
+		if ws.WriteMessage(websocket.BinaryMessage, []byte("x")) != nil {
+			break
+		}
+	}
+	_ = ws.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, _, err := ws.ReadMessage()
+	var closed *websocket.CloseError
+	if !errors.As(err, &closed) || closed.Text != "the terminal takes no more input" {
+		t.Errorf("read = %v", err)
+	}
+	<-session.ended
 }

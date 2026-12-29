@@ -11,8 +11,11 @@ type AuthConfigResponse struct {
 	AdminRole           string               `json:"adminRole,omitempty"`
 	UserRole            string               `json:"userRole,omitempty"`
 	LogoutURL           string               `json:"logoutUrl,omitempty"`
-	Features            FeatureFlags         `json:"features"`
-	AuthDisabled        bool                 `json:"authDisabled"`
+	// Place is what to call where the gateway runs its sandboxes, such as
+	// This Mac. It is absent behind an auth proxy.
+	Place        string       `json:"place,omitempty"`
+	Features     FeatureFlags `json:"features"`
+	AuthDisabled bool         `json:"authDisabled"`
 }
 
 // DefaultSandboxImage is the image the Create sandbox form offers as the

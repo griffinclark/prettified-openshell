@@ -107,6 +107,19 @@ describe('AppRoutes', () => {
     setSessionExpiredHandler(null);
   });
 
+  // The Mac app's window is the one that may ask: its server says so.
+  it('has no page to click through in the Mac app', () => {
+    mockUseAuthConfig.mockReturnValue({
+      data: {
+        authDisabled: true,
+        features: { ...features, desktop: true },
+      } satisfies AuthConfig,
+      isLoading: false,
+    });
+    renderGate();
+    expect(screen.getByTestId('authenticated-shell')).toBeInTheDocument();
+  });
+
   it('shows the dev login page when AUTH_DISABLED is true', () => {
     mockUseAuthConfig.mockReturnValue({
       data: { authDisabled: true, features } satisfies AuthConfig,

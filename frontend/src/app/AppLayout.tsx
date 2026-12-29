@@ -1,59 +1,41 @@
 import { useEffect, useState } from 'react';
-import { BUILD_COMMIT, NAV_COUNT_POLL_MS } from '../constants';
 import {
   AboutModal,
-  Button,
   Content,
   DescriptionList,
   DescriptionListDescription,
   DescriptionListGroup,
   DescriptionListTerm,
-  Divider,
-  Dropdown,
-  DropdownItem,
-  DropdownList,
-  Masthead,
-  MastheadBrand,
-  MastheadContent,
-  MastheadLogo,
-  MastheadMain,
-  MastheadToggle,
-  MenuToggle,
-  Nav,
-  NavGroup,
-  NavItem,
-  NavList,
   Page,
   PageSection,
-  PageSidebar,
-  PageSidebarBody,
-  PageToggleButton,
-  Toolbar,
-  ToolbarContent,
-  ToolbarItem,
 } from '@patternfly/react-core';
-import {
-  BarsIcon,
-  MoonIcon,
-  QuestionCircleIcon,
-  SunIcon,
-} from '@patternfly/react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import openshellLogo from '~/assets/openshell-logo.svg';
-import openshellLogoDark from '~/assets/openshell-logo-dark.svg';
+import openshellLogo from '../assets/openshell-logo-dark.svg';
+import { useAuthConfig, useCurrentUser, useFeatureFlags } from '../api/auth';
 import { useGatewayCompatibility } from '../api/gateway';
-import { useCurrentUser, useFeatureFlags } from '../api/auth';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import CurrentUserModal from '../components/CurrentUserModal';
 import GatewayCompatibilityAlert from '../components/GatewayCompatibilityAlert';
 import GatewayStatusIndicator from '../components/GatewayStatusIndicator';
-import RoleBadge from '../components/RoleBadge';
-import WorkspaceSwitcher from './WorkspaceSwitcher';
+import { BUILD_COMMIT, NAV_COUNT_POLL_MS } from '../constants';
+import FrameDock from '../frame/FrameDock';
+import { Icon } from '../frame/icons';
+import type { IconName } from '../frame/icons';
+import { LiveProvider, useLive } from '../frame/live';
+import {
+  isNative,
+  tellNative,
+  useNativeAlertsOff,
+  useNativeOpen,
+} from '../frame/native';
+import { ShellsProvider } from '../frame/shells';
+import useMenu from '../frame/useMenu';
+import useWaitingAgents from '../frame/useWaitingAgents';
 import { useI18n } from '../i18n';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 import { logout } from './logout';
-import { useTheme } from './theme';
 import {
   defaultWorkspace,
   recallWorkspace,
@@ -71,55 +53,32 @@ type AppLayoutProps = {
 // One entry of the sidebar.
 type NavEntry = {
   id: string;
+  icon: IconName;
   label: string;
   to: string;
   isActive: boolean;
+  count?: number;
 };
 
-// The things of a workspace, in the order they are used. Proposals and
-// services belong to one sandbox each, so they are on its page and not here.
-const SECTION_ENTRIES: {
-  section: NavSection;
-  labelKey:
-    | 'nav.sandboxes'
-    | 'nav.providers'
-    | 'nav.profiles'
-    | 'nav.templates'
-    | 'nav.members';
-}[] = [
-  { section: 'sandboxes', labelKey: 'nav.sandboxes' },
-  { section: 'providers', labelKey: 'nav.providers' },
-  { section: 'profiles', labelKey: 'nav.profiles' },
-  { section: 'templates', labelKey: 'nav.templates' },
-  { section: 'members', labelKey: 'nav.members' },
-];
+const SECTION_ICON: Record<NavSection, IconName> = {
+  sandboxes: 'bot',
+  templates: 'stack',
+  providers: 'link',
+  profiles: 'types',
+  members: 'people',
+};
 
-// The platform's own pages, for platform admins: they belong to no
-// workspace.
-const PLATFORM_ENTRIES: {
-  path: string;
-  labelKey:
-    | 'nav.gateway'
-    | 'nav.providerProfiles'
-    | 'nav.globalPolicy'
-    | 'nav.settings';
-  featureKey?: keyof import('../types').FeatureFlags;
-}[] = [
-  { path: '/gateway', labelKey: 'nav.gateway' },
-  { path: '/provider-profiles', labelKey: 'nav.providerProfiles' },
-  {
-    path: '/global-policy',
-    labelKey: 'nav.globalPolicy',
-    featureKey: 'globalPolicy',
-  },
-  { path: '/settings', labelKey: 'nav.settings', featureKey: 'settings' },
-];
-
-const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
+// The frame around every page: the sidebar, the page, and the shells under
+// it.
+const Frame: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const { t } = useI18n('common');
-  const location = useLocation();
+  const { t: tAgents } = useI18n('agents');
+  const { pathname } = useLocation();
   const navigate = useNavigate();
+  useNativeOpen();
+  const areAlertsOff = useNativeAlertsOff();
   const user = useCurrentUser({ notifySessionExpired: false });
+  const auth = useAuthConfig().data;
   const {
     isPlatformAdmin,
     isUser,
@@ -129,291 +88,298 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
   const features = useFeatureFlags();
   // The release line this build is for comes from the BFF, which has it
   // compiled in, so it is known in every image whatever built it. Read from
-  // the route every signed-in user may call; the notice and the masthead keep
+  // the route every signed-in user may call; the notice and the sidebar keep
   // the same query fresh. Gateway info is not read here: a gateway with roles
   // refuses it to anyone who is not a platform admin, and the shell is
   // mounted for everyone.
   const compatibility = useGatewayCompatibility().data;
   const builtForLine = compatibility?.compatibility?.supportedLine;
+  const live = useLive();
+  const waiting = useWaitingAgents(!live && !isUnentitled);
   const [isAboutOpen, setAboutOpen] = useState(false);
-  const [isHelpOpen, setHelpOpen] = useState(false);
-  const [isUserOpen, setUserOpen] = useState(false);
   const [isIdentityOpen, setIdentityOpen] = useState(false);
-  const { theme, toggleTheme } = useTheme();
-  const logoSrc = theme === 'dark' ? openshellLogoDark : openshellLogo;
+  const menu = useMenu();
+  const isSignedIn = !auth?.authDisabled;
 
   // The workspaces the signed-in user can see, for the switcher. The same
   // unfiltered list the Workspaces page reads, so looking at that list is
   // not a second poll. The gateway answers each user with the workspaces
-  // they are in. A user with no role is shown the entitlement page and no navigation,
-  // so nothing is asked for them.
+  // they are in. A user with no role is shown the entitlement page and no
+  // navigation, so nothing is asked for them.
   const { data: workspaces } = useWorkspaces(undefined, {
     enabled: !isRoleLoading && !isUnentitled,
     refetchInterval: NAV_COUNT_POLL_MS,
   });
 
   // The workspace the navigation is in: the one the URL names, else, on a
-  // platform page, the one last worked in. On the list of workspaces none is
-  // chosen, and the navigation holds the platform's pages only.
-  const here = scopeOfLocation(location.pathname);
+  // page of no workspace, the one last worked in. On the list of workspaces
+  // the switcher has none chosen.
+  const here = scopeOfLocation(pathname);
   const workspaceNames = (workspaces ?? []).map((w) => w.metadata.name);
-  const isWorkspaceList = location.pathname === '/workspaces';
-  const currentWorkspace = isWorkspaceList
-    ? undefined
-    : (here.workspace ?? defaultWorkspace(workspaceNames, recallWorkspace()));
+  const workspace =
+    here.workspace ?? defaultWorkspace(workspaceNames, recallWorkspace());
   useEffect(() => {
     if (here.workspace) rememberWorkspace(here.workspace);
   }, [here.workspace]);
-  const masthead = (
-    <Masthead
-      display={{ default: 'inline' }}
-      className="pf-v6-u-align-items-center"
-    >
-      <MastheadMain>
-        {!isUnentitled && (
-          <MastheadToggle>
-            <PageToggleButton variant="plain" aria-label={t('nav.global')}>
-              <BarsIcon />
-            </PageToggleButton>
-          </MastheadToggle>
-        )}
-        <MastheadBrand>
-          <MastheadLogo
-            component={(props) => (
-              <Link
-                {...props}
-                // Home: the sandboxes of the workspace last worked in.
-                to="/"
-                className="pf-v6-u-text-decoration-none"
-              />
-            )}
-          >
-            <img
-              src={logoSrc}
-              alt={t('about.brandAlt')}
-              style={{ height: 'var(--pf-t--global--spacer--2xl)' }}
-            />
-          </MastheadLogo>
-        </MastheadBrand>
-      </MastheadMain>
-      <MastheadContent>
-        <Toolbar isFullHeight isStatic aria-label={t('header.actions')}>
-          <ToolbarContent>
-            {!isUnentitled && (
-              <ToolbarItem align={{ default: 'alignEnd' }} alignSelf="center">
-                <GatewayStatusIndicator />
-              </ToolbarItem>
-            )}
-            <ToolbarItem
-              align={isUnentitled ? { default: 'alignEnd' } : undefined}
-            >
-              <Button
-                variant="plain"
-                onClick={toggleTheme}
-                aria-label={
-                  theme === 'dark'
-                    ? t('header.themeToLight')
-                    : t('header.themeToDark')
-                }
-                data-testid="theme-toggle"
-              >
-                {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-              </Button>
-            </ToolbarItem>
-            <ToolbarItem>
-              <Dropdown
-                isOpen={isHelpOpen}
-                onSelect={() => setHelpOpen(false)}
-                onOpenChange={setHelpOpen}
-                toggle={(toggleRef) => (
-                  <MenuToggle
-                    ref={toggleRef}
-                    variant="plain"
-                    onClick={() => setHelpOpen(!isHelpOpen)}
-                    isExpanded={isHelpOpen}
-                    aria-label={t('header.help')}
-                    data-testid="help-menu"
-                  >
-                    <QuestionCircleIcon />
-                  </MenuToggle>
-                )}
-                popperProps={{ position: 'end' }}
-              >
-                <DropdownList>
-                  <DropdownItem
-                    key="about"
-                    onClick={() => setAboutOpen(true)}
-                    data-testid="about-menu-item"
-                  >
-                    {t('header.about')}
-                  </DropdownItem>
-                </DropdownList>
-              </Dropdown>
-            </ToolbarItem>
-            {!isRoleLoading && (isPlatformAdmin || isUser) && (
-              <ToolbarItem alignSelf="center">
-                <RoleBadge
-                  isPlatformAdmin={isPlatformAdmin}
-                  isUser={isUser}
-                  isLoading={isRoleLoading}
-                />
-              </ToolbarItem>
-            )}
-            <ToolbarItem>
-              <Dropdown
-                isOpen={isUserOpen}
-                onSelect={() => setUserOpen(false)}
-                onOpenChange={setUserOpen}
-                toggle={(toggleRef) => (
-                  <MenuToggle
-                    ref={toggleRef}
-                    // Without a variant PatternFly gives this a bordered
-                    // button, beside a status indicator and a theme toggle
-                    // that are both plain. plainText keeps the caret and
-                    // drops the border.
-                    variant="plainText"
-                    onClick={() => setUserOpen(!isUserOpen)}
-                    isExpanded={isUserOpen}
-                    data-testid="current-user"
-                  >
-                    {user.data?.displayName ||
-                      user.data?.subject ||
-                      t('header.userFallback')}
-                  </MenuToggle>
-                )}
-                popperProps={{ position: 'end' }}
-              >
-                <DropdownList>
-                  {user.data?.subject && (
-                    <DropdownItem
-                      key="copy-subject"
-                      onClick={() => {
-                        navigator.clipboard.writeText(user.data!.subject);
-                      }}
-                      data-testid="copy-subject"
-                    >
-                      {t('header.copySubject')}
-                    </DropdownItem>
-                  )}
-                  <DropdownItem
-                    key="identity"
-                    onClick={() => setIdentityOpen(true)}
-                    data-testid="view-identity"
-                  >
-                    {t('header.identity')}
-                  </DropdownItem>
-                  <Divider key="divider" />
-                  <DropdownItem
-                    key="logout"
-                    onClick={() => logout()}
-                    data-testid="logout"
-                  >
-                    {t('header.logOut')}
-                  </DropdownItem>
-                </DropdownList>
-              </Dropdown>
-            </ToolbarItem>
-          </ToolbarContent>
-        </Toolbar>
-      </MastheadContent>
-    </Masthead>
-  );
 
   // An entry is the current one only while the URL is in the workspace: on a
-  // platform page none of the workspace's entries is.
-  const sectionEntries: NavEntry[] = currentWorkspace
-    ? SECTION_ENTRIES.map((entry) => ({
-        id: `section-${entry.section}`,
-        label: t(entry.labelKey),
-        to: sectionPath(currentWorkspace, entry.section),
-        isActive: !!here.workspace && here.section === entry.section,
-      }))
-    : [];
-  const platformEntries: NavEntry[] = isPlatformAdmin
-    ? PLATFORM_ENTRIES.filter(
-        (entry) => !entry.featureKey || features[entry.featureKey],
-      ).map((entry) => ({
-        id: `platform-${entry.path}`,
-        label: t(entry.labelKey),
-        to: entry.path,
-        isActive: location.pathname.startsWith(entry.path),
-      }))
-    : [];
+  // page of no workspace none of the workspace's entries is.
+  const sections = (...names: NavSection[]): NavEntry[] =>
+    workspace
+      ? names.map((section) => ({
+          id: `section-${section}`,
+          icon: SECTION_ICON[section],
+          label: t(`nav.${section}`),
+          to: sectionPath(workspace, section),
+          isActive: !!here.workspace && here.section === section,
+        }))
+      : [];
+  const page = (
+    icon: IconName,
+    label: string,
+    to: string,
+    isShown = true,
+  ): NavEntry[] =>
+    isShown
+      ? [{ id: `page-${to}`, icon, label, to, isActive: pathname === to }]
+      : [];
 
-  const navItem = (entry: NavEntry) => (
-    <NavItem
-      key={entry.id}
-      itemId={entry.id}
-      to={entry.to}
-      isActive={entry.isActive}
-      component={(props) => <Link {...props} to={entry.to} />}
-      data-testid={`nav-${entry.id}`}
-    >
-      {entry.label}
-    </NavItem>
-  );
+  const place = auth?.place ?? tAgents('place.gateway');
+  const groups: { label: string; entries: NavEntry[] }[] = [
+    {
+      label: t('nav.agentsGroup'),
+      entries: [
+        ...page(
+          'bell',
+          t('nav.proposals'),
+          '/proposals',
+          features.draftPolicy !== false,
+        ).map((entry) => ({
+          ...entry,
+          count: live ? live.requests.length : waiting.total,
+        })),
+        ...sections('sandboxes', 'templates'),
+      ],
+    },
+    {
+      label: t('nav.accessGroup'),
+      entries: [
+        ...sections('providers', 'profiles'),
+        ...page(
+          'types',
+          t('nav.providerProfiles'),
+          '/provider-profiles',
+          isPlatformAdmin,
+        ),
+        ...page(
+          'shield',
+          t('nav.globalPolicy'),
+          '/global-policy',
+          isPlatformAdmin && features.globalPolicy,
+        ),
+      ],
+    },
+    {
+      label: t('nav.placeGroup'),
+      entries: page(
+        place === tAgents('place.thisMac') ? 'mac' : 'net',
+        place,
+        '/gateway',
+        isPlatformAdmin,
+      ),
+    },
+    {
+      label: t('nav.generalGroup'),
+      entries: [
+        ...page('folders', t('nav.workspaces'), '/workspaces'),
+        ...(isSignedIn ? sections('members') : []),
+        ...page(
+          'settings',
+          t('nav.settings'),
+          '/settings',
+          isPlatformAdmin && features.settings,
+        ),
+      ],
+    },
+  ];
 
-  // Changing the workspace keeps the place: Providers of one becomes
-  // Providers of the other.
-  const switchTo = (workspace: string) =>
-    navigate(sectionPath(workspace, here.section ?? 'sandboxes'));
+  // Changing the workspace keeps the place: Connections of one becomes
+  // Connections of the other.
+  const switchTo = (next: string) =>
+    navigate(sectionPath(next, here.section ?? 'sandboxes'));
 
-  const switcher = (workspaceNames.length > 0 || isPlatformAdmin) && (
-    <PageSidebarBody isFilled={false}>
-      <Content
-        component="small"
-        className="pf-v6-u-display-block pf-v6-u-mb-xs"
-      >
-        {t('nav.workspace')}
-      </Content>
-      <WorkspaceSwitcher
-        workspaceNames={workspaceNames}
-        selected={currentWorkspace}
-        onSelect={switchTo}
-        onShowAll={() => navigate('/workspaces')}
-      />
-    </PageSidebarBody>
-  );
-
-  const sidebar = (
-    <PageSidebar>
-      {switcher}
-      <PageSidebarBody>
-        <Nav aria-label={t('nav.primary')}>
-          <NavList>{sectionEntries.map(navItem)}</NavList>
-          {/* The platform's pages under their own heading, so that its
-              Provider profiles read as the platform's, not the workspace's. */}
-          {platformEntries.length > 0 && (
-            <NavGroup
-              title={t('nav.platform')}
-              data-testid="nav-platform-group"
-            >
-              {platformEntries.map(navItem)}
-            </NavGroup>
-          )}
-        </Nav>
-      </PageSidebarBody>
-    </PageSidebar>
-  );
+  // The Mac app's window has no title bar of its own: the tops of the panes
+  // are, but for what can be used in them.
+  const grab = (event: React.MouseEvent) => {
+    const target = event.target as Element;
+    if (
+      event.button === 0 &&
+      target.closest('.os-top, .os-side-top') &&
+      !target.closest('a, button, input, [role=menu]')
+    ) {
+      tellNative({ type: 'drag' });
+    }
+  };
 
   return (
-    <Page
-      masthead={masthead}
-      sidebar={isUnentitled ? undefined : sidebar}
-      isManagedSidebar={!isUnentitled}
+    // Only the pointer moves a window; the keyboard has the Window menu.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div
+      className={`os-window ${isNative() ? 'os-native' : ''}`}
+      onMouseDown={isNative() ? grab : undefined}
     >
-      {sessionAlert && <PageSection>{sessionAlert}</PageSection>}
-      {/* Above every route, so an unsupported gateway is explained on the
-          same screen as the errors it causes, for every signed-in user. It
-          lives here rather than in a page so that it stays mounted across
-          navigation and is announced once, when it appears. The title is not
-          a heading: it sits above each page's h1, where a heading would break
-          the outline. Wrapped in a section only when shown. */}
-      <GatewayCompatibilityAlert
-        component="div"
-        wrapper={(alert) => <PageSection>{alert}</PageSection>}
-      />
-      {children}
+      <div className="os-side">
+        <div className="os-side-top" />
+        {!isUnentitled && (
+          <nav aria-label={t('nav.primary')}>
+            {workspaceNames.length > 1 && (
+              <WorkspaceSwitcher
+                workspaceNames={workspaceNames}
+                selected={pathname === '/workspaces' ? undefined : workspace}
+                onSelect={switchTo}
+                onShowAll={() => navigate('/workspaces')}
+              />
+            )}
+            {groups
+              .filter(({ entries }) => entries.length > 0)
+              .map(({ label, entries }) => (
+                <div key={label} role="group" aria-label={label}>
+                  <p aria-hidden="true">{label}</p>
+                  <ul>
+                    {entries.map((entry) => (
+                      <li key={entry.id}>
+                        <Link
+                          to={entry.to}
+                          aria-current={entry.isActive ? 'page' : undefined}
+                          aria-label={
+                            entry.count
+                              ? t('nav.proposalsWaiting', {
+                                  count: entry.count,
+                                })
+                              : undefined
+                          }
+                          data-testid={`nav-${entry.id}`}
+                        >
+                          <Icon name={entry.icon} />
+                          <span>{entry.label}</span>
+                          {!!entry.count && (
+                            <span className="os-count">{entry.count}</span>
+                          )}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+          </nav>
+        )}
+        <div className="os-side-end">
+          <div className="os-side-status">
+            {isSignedIn && (
+              <span className="os-user" data-testid="current-user">
+                {user.data?.displayName ||
+                  user.data?.subject ||
+                  t('header.userFallback')}
+                {!isRoleLoading && (isPlatformAdmin || isUser) && (
+                  <span className="os-mute" data-testid="role-badge">
+                    {t(
+                      isPlatformAdmin ? 'header.roleAdmin' : 'header.roleUser',
+                    )}
+                  </span>
+                )}
+              </span>
+            )}
+            {!isUnentitled && <GatewayStatusIndicator />}
+            {areAlertsOff && (
+              <button
+                type="button"
+                className="os-alerts-off"
+                title={t('header.alertsOffHint')}
+                onClick={() => tellNative({ type: 'alert-settings' })}
+              >
+                {t('header.alertsOff')}
+              </button>
+            )}
+          </div>
+          <div className="os-menu-anchor" ref={menu.anchor}>
+            <button
+              type="button"
+              className="os-round os-bare"
+              aria-label={t('header.more')}
+              title={t('header.more')}
+              data-testid="frame-menu"
+              {...menu.button}
+            >
+              <Icon name="more" />
+            </button>
+            {menu.isOpen && (
+              <div
+                className="os-menu os-above"
+                aria-label={t('header.more')}
+                {...menu.list}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="about-menu-item"
+                  onClick={() => setAboutOpen(true)}
+                >
+                  {t('header.about')}
+                </button>
+                {isSignedIn && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="view-identity"
+                      onClick={() => setIdentityOpen(true)}
+                    >
+                      {t('header.identity')}
+                    </button>
+                    {user.data?.subject && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="copy-subject"
+                        onClick={() =>
+                          void navigator.clipboard.writeText(
+                            user.data?.subject ?? '',
+                          )
+                        }
+                      >
+                        {t('header.copySubject')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="logout"
+                      onClick={() => logout()}
+                    >
+                      {t('header.logOut')}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+      <Page className="os-main">
+        {sessionAlert && <PageSection>{sessionAlert}</PageSection>}
+        {/* Above every route, so an unsupported gateway is explained on the
+            same screen as the errors it causes, for every signed-in user. It
+            lives here rather than in a page so that it stays mounted across
+            navigation and is announced once, when it appears. The title is
+            not a heading: it sits above each page's h1, where a heading would
+            break the outline. Wrapped in a section only when shown. */}
+        <GatewayCompatibilityAlert
+          component="div"
+          wrapper={(alert) => <PageSection>{alert}</PageSection>}
+        />
+        {children}
+      </Page>
+      {!isUnentitled && <FrameDock workspace={workspace} />}
       <CurrentUserModal
         user={user.data}
         isOpen={isIdentityOpen}
@@ -424,7 +390,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
         onClose={() => setAboutOpen(false)}
         productName={t('about.productName')}
         trademark={t('about.trademark')}
-        brandImageSrc={logoSrc}
+        brandImageSrc={openshellLogo}
         brandImageAlt={t('about.brandAlt')}
       >
         <Content>
@@ -468,8 +434,16 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children, sessionAlert }) => {
           </DescriptionList>
         </Content>
       </AboutModal>
-    </Page>
+    </div>
   );
 };
+
+const AppLayout: React.FC<AppLayoutProps> = (props) => (
+  <LiveProvider>
+    <ShellsProvider>
+      <Frame {...props} />
+    </ShellsProvider>
+  </LiveProvider>
+);
 
 export default AppLayout;

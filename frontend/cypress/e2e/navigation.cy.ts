@@ -12,23 +12,22 @@ describe('Navigation', () => {
     cy.wait('@whoami');
 
     cy.get('nav[aria-label="Primary navigation"]').within(() => {
-      // The workspace's own pages, then the platform's.
-      cy.contains('Sandboxes').should('be.visible');
-      cy.contains('Providers').should('be.visible');
-      cy.contains('Platform').should('be.visible');
-      cy.contains('Gateway').should('be.visible');
-      cy.contains('Platform provider profiles').should('be.visible');
-      cy.contains('Global policy').should('be.visible');
+      cy.contains('Requests').should('be.visible');
+      cy.contains('Agents').should('be.visible');
+      cy.contains('Connections').should('be.visible');
+      cy.contains('Shared types').should('be.visible');
+      cy.contains('Rules for every agent').should('be.visible');
+      cy.contains('Runs on').should('be.visible');
       cy.contains('Settings').should('be.visible');
     });
   });
 
-  it('navigates to Gateway page via sidebar', () => {
+  it('navigates to the gateway via sidebar', () => {
     cy.visit('/workspaces');
     cy.wait('@authConfig');
     cy.wait('@whoami');
 
-    cy.get('nav[aria-label="Primary navigation"]').contains('Gateway').click();
+    cy.get('[data-testid="nav-page-/gateway"]').click();
     cy.wait('@gateway');
     cy.url().should('include', '/gateway');
     cy.contains('h1', 'Gateway').should('be.visible');
@@ -46,7 +45,7 @@ describe('Navigation', () => {
     cy.contains('h1', 'Workspaces').should('be.visible');
   });
 
-  it('opens a workspace on its sandboxes, and names it in the switcher', () => {
+  it('opens a workspace on its agents, and names it in the switcher', () => {
     cy.visit('/workspaces/default');
     cy.wait('@authConfig');
     cy.wait('@whoami');
@@ -60,11 +59,11 @@ describe('Navigation', () => {
     cy.wait('@authConfig');
     cy.wait('@whoami');
 
-    cy.get('nav[aria-label="Breadcrumb"]').contains('Sandboxes').click();
+    cy.get('nav[aria-label="Breadcrumb"]').contains('Agents').click();
     cy.url().should('match', /\/workspaces\/default\/sandboxes$/);
   });
 
-  it('shows user menu in masthead', () => {
+  it('names who is signed in', () => {
     cy.visit('/workspaces');
     cy.wait('@authConfig');
     cy.wait('@whoami');

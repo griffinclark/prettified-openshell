@@ -2,12 +2,20 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-import type { CurrentUser } from '../../types';
+import type { CurrentUser, LiveSnapshot } from '../../types';
 
 let mockIsPlatformAdmin = false;
 let mockIsUser = true;
 let mockIsUnentitled = false;
 let mockUser: CurrentUser | undefined;
+let mockIsAuthDisabled = false;
+const mockSummary = {
+  items: [],
+  totalPending: 0,
+  isLoading: false,
+  isError: false,
+  error: null,
+};
 
 jest.mock('../../api/gateway', () => ({
   useGatewayInfo: () => ({ isLoading: false, isError: false, data: undefined }),
@@ -19,6 +27,9 @@ jest.mock('../../api/gateway', () => ({
 }));
 jest.mock('../../api/auth', () => ({
   useCurrentUser: () => ({ data: mockUser }),
+  useAuthConfig: () => ({
+    data: { place: 'This Mac', authDisabled: mockIsAuthDisabled },
+  }),
   useFeatureFlags: () => ({
     globalPolicy: true,
     settings: true,
@@ -33,24 +44,24 @@ jest.mock('../../api/rbac', () => ({
     isUnentitled: mockIsUnentitled,
   }),
 }));
-jest.mock('../../api/allWorkspaces', () => ({
-  useAllSandboxes: jest.fn(() => ({ data: [] })),
-}));
 jest.mock('../../api/workspaces', () => ({
   useWorkspaces: jest.fn(() => ({ data: [] })),
 }));
-jest.mock('../theme', () => ({
-  useTheme: () => ({ theme: 'light', toggleTheme: jest.fn() }),
+jest.mock('../../api/draftSummary', () => ({
+  useAllWorkspacesDraftSummary: () => mockSummary,
+  useWorkspacesDraftSummaries: () => ({ ...mockSummary, failedWorkspaces: [] }),
 }));
-// Jest resolves the "~/" alias before it reaches the "*.svg" stub, so the two
-// logos would otherwise be parsed as JavaScript.
-jest.mock('~/assets/openshell-logo.svg', () => ({
-  __esModule: true,
-  default: 'openshell-logo.svg',
+let mockLive: LiveSnapshot | undefined;
+jest.mock('../../frame/live', () => ({
+  LiveProvider: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+  useLive: () => mockLive,
 }));
-jest.mock('~/assets/openshell-logo-dark.svg', () => ({
+// The shells have their own tests.
+jest.mock('../../frame/FrameDock', () => ({
   __esModule: true,
-  default: 'openshell-logo-dark.svg',
+  default: () => null,
 }));
 
 import { NAV_COUNT_POLL_MS } from '../../constants';
@@ -71,105 +82,90 @@ const renderShell = (route: string) =>
     </MemoryRouter>,
   );
 
-// jsdom has no width, so the page keeps its sidebar collapsed and out of the
-// accessibility tree. The entries are in the document all the same.
 const primaryNav = () =>
-  within(
-    screen.getByRole('navigation', {
-      name: 'Primary navigation',
-      hidden: true,
-    }),
-  );
+  within(screen.getByRole('navigation', { name: 'Primary navigation' }));
 
 const navLinks = () =>
   primaryNav()
-    .getAllByRole('link', { hidden: true })
-    // Without the count some entries are badged with.
-    .map((link) => [
-      link.textContent?.replace(/\d+$/, ''),
-      link.getAttribute('href'),
-    ]);
+    .getAllByRole('link')
+    .map((link) => [link.textContent, link.getAttribute('href')]);
 
 const currentNavItem = () =>
-  primaryNav().getByRole('link', { current: 'page', hidden: true });
+  primaryNav().getByRole('link', { current: 'page' });
 
-// Opens the user menu and picks an entry. The test id is on the list item and
-// the click handler on the button inside it. The menu positions itself after
-// it opens, so the test waits for it to settle.
-const pickFromUserMenu = async (testId: string) => {
-  fireEvent.click(screen.getByTestId('current-user'));
-  const item = await screen.findByTestId(testId);
-  fireEvent.click(within(item).getByRole('menuitem'));
-  await act(async () => {});
+const openMenu = () => fireEvent.click(screen.getByTestId('frame-menu'));
+const pickFromMenu = (testId: string) => {
+  openMenu();
+  fireEvent.click(screen.getByTestId(testId));
 };
 
-describe('AppLayout navigation', () => {
-  beforeEach(() => {
-    mockIsPlatformAdmin = false;
-    mockIsUser = true;
-    mockIsUnentitled = false;
-    mockUser = { subject: 'user-1', roles: [] };
-    window.localStorage.clear();
-    mockUseWorkspaces.mockReset();
-    mockUseWorkspaces.mockReturnValue({ data: [] });
+const workspaces = (...names: string[]) =>
+  mockUseWorkspaces.mockReturnValue({
+    data: names.map((name) => ({ metadata: { name } })),
   });
 
-  const workspaces = (...names: string[]) =>
-    mockUseWorkspaces.mockReturnValue({
-      data: names.map((name) => ({ metadata: { name } })),
-    });
-  const WORKSPACE_ENTRIES = (workspace: string) => [
-    ['Sandboxes', `/workspaces/${workspace}/sandboxes`],
-    ['Providers', `/workspaces/${workspace}/providers`],
-    ['Provider profiles', `/workspaces/${workspace}/profiles`],
-    ['Templates', `/workspaces/${workspace}/templates`],
-    ['Members', `/workspaces/${workspace}/members`],
-  ];
-  const PLATFORM_ENTRIES = [
-    ['Gateway', '/gateway'],
-    ['Platform provider profiles', '/provider-profiles'],
-    ['Global policy', '/global-policy'],
-    ['Settings', '/settings'],
-  ];
+beforeEach(() => {
+  mockIsPlatformAdmin = false;
+  mockIsUser = true;
+  mockIsUnentitled = false;
+  mockIsAuthDisabled = false;
+  mockLive = undefined;
+  mockSummary.totalPending = 0;
+  mockUser = { subject: 'user-1', roles: [] };
+  window.localStorage.clear();
+  mockUseWorkspaces.mockReset();
+  workspaces('team-a', 'team-b');
+});
 
-  // The navigation is in one workspace, and its entries are that
-  // workspace's things: each a page that lists and creates.
-  it('shows the things of the workspace the URL is in', () => {
-    workspaces('team-a', 'team-b');
+describe('AppLayout navigation', () => {
+  it('leads a member to the agents, their access and their workspace', () => {
     renderShell('/workspaces/team-b/providers');
 
     expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
       'team-b',
     );
-    expect(navLinks()).toEqual(WORKSPACE_ENTRIES('team-b'));
-    expect(currentNavItem()).toHaveTextContent(/^Providers$/);
+    expect(navLinks()).toEqual([
+      ['Requests', '/proposals'],
+      ['Agents', '/workspaces/team-b/sandboxes'],
+      ['Templates', '/workspaces/team-b/templates'],
+      ['Connections', '/workspaces/team-b/providers'],
+      ['Connection types', '/workspaces/team-b/profiles'],
+      ['Workspaces', '/workspaces'],
+      ['People', '/workspaces/team-b/members'],
+    ]);
+    expect(currentNavItem()).toHaveTextContent(/^Connections$/);
   });
 
-  it('adds the platform pages for a platform admin, under their heading', () => {
+  it('adds what applies everywhere for a platform admin', () => {
     mockIsPlatformAdmin = true;
-    workspaces('team-a');
     renderShell('/workspaces/team-a/sandboxes');
 
     expect(navLinks()).toEqual([
-      ...WORKSPACE_ENTRIES('team-a'),
-      ...PLATFORM_ENTRIES,
+      ['Requests', '/proposals'],
+      ['Agents', '/workspaces/team-a/sandboxes'],
+      ['Templates', '/workspaces/team-a/templates'],
+      ['Connections', '/workspaces/team-a/providers'],
+      ['Connection types', '/workspaces/team-a/profiles'],
+      ['Shared types', '/provider-profiles'],
+      ['Rules for every agent', '/global-policy'],
+      ['This Mac', '/gateway'],
+      ['Workspaces', '/workspaces'],
+      ['People', '/workspaces/team-a/members'],
+      ['Settings', '/settings'],
     ]);
-    expect(primaryNav().getByTestId('nav-platform-group')).toHaveTextContent(
-      /^Platform/,
-    );
   });
 
-  it('shows a standard user no Platform heading', () => {
-    workspaces('team-a');
+  // Without sign-in there is one person, and nobody to add.
+  it('has no People where nobody signs in', () => {
+    mockIsAuthDisabled = true;
     renderShell('/workspaces/team-a/sandboxes');
-    expect(primaryNav().queryByTestId('nav-platform-group')).toBeNull();
+    expect(primaryNav().queryByRole('link', { name: 'People' })).toBeNull();
   });
 
   // A platform page belongs to no workspace. The navigation stays in the one
   // last worked in, and none of its entries is the current page.
   it('stays in the last workspace on a platform page', () => {
     mockIsPlatformAdmin = true;
-    workspaces('team-a', 'team-b');
     const first = renderShell('/workspaces/team-b/sandboxes');
     first.unmount();
     renderShell('/gateway');
@@ -177,40 +173,51 @@ describe('AppLayout navigation', () => {
     expect(screen.getByTestId('workspace-switcher')).toHaveTextContent(
       'team-b',
     );
-    expect(currentNavItem()).toHaveTextContent(/^Gateway$/);
+    expect(currentNavItem()).toHaveTextContent(/^This Mac$/);
   });
 
   it('starts in the first workspace when none was worked in', () => {
-    workspaces('team-a', 'team-b');
     renderShell('/settings');
-    expect(navLinks()).toEqual(WORKSPACE_ENTRIES('team-a'));
+    expect(navLinks()).toContainEqual([
+      'Agents',
+      '/workspaces/team-a/sandboxes',
+    ]);
   });
 
-  it('has no entries for someone with no workspace', () => {
+  it('has nothing of a workspace for someone with none', () => {
+    workspaces();
     renderShell('/workspaces');
     expect(screen.queryByTestId('workspace-switcher')).not.toBeInTheDocument();
-    expect(primaryNav().queryAllByRole('link', { hidden: true })).toEqual([]);
+    expect(navLinks()).toEqual([
+      ['Requests', '/proposals'],
+      ['Workspaces', '/workspaces'],
+    ]);
   });
 
-  // Each entry is current only on its own pages: a sandbox's page and the
-  // create page are part of Sandboxes.
+  it('offers no switch between workspaces when there is one', () => {
+    workspaces('default');
+    renderShell('/workspaces/default/sandboxes');
+    expect(screen.queryByTestId('workspace-switcher')).not.toBeInTheDocument();
+  });
+
+  // Each entry is current only on its own pages: an agent's page and the
+  // create page are part of Agents.
   it.each([
-    ['/workspaces/team-a/sandboxes/agent', 'Sandboxes'],
-    ['/workspaces/team-a/create-sandbox', 'Sandboxes'],
-    ['/workspaces/team-a/providers/claude', 'Providers'],
-    ['/provider-profiles', 'Platform provider profiles'],
+    ['/workspaces/team-a/sandboxes/agent', 'Agents'],
+    ['/workspaces/team-a/sandboxes/agent/details', 'Agents'],
+    ['/workspaces/team-a/create-sandbox', 'Agents'],
+    ['/workspaces/team-a/providers/claude', 'Connections'],
+    ['/provider-profiles', 'Shared types'],
+    ['/proposals', 'Requests'],
+    ['/workspaces', 'Workspaces'],
   ])('marks the right entry as current on %s', (route, entry) => {
     mockIsPlatformAdmin = true;
-    workspaces('team-a');
     renderShell(route);
-
-    expect(currentNavItem()).toHaveTextContent(new RegExp(`^${entry}\\d*$`));
+    expect(currentNavItem()).toHaveTextContent(new RegExp(`^${entry}$`));
   });
 
   // Changing the workspace keeps the place.
   it('switches workspace and stays on the same section', async () => {
-    mockIsPlatformAdmin = true;
-    workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-a/providers');
 
     fireEvent.click(screen.getByTestId('workspace-switcher'));
@@ -228,24 +235,9 @@ describe('AppLayout navigation', () => {
     );
   });
 
-  // Proposals and services each belong to one sandbox, so they are on the
-  // sandbox's page and not in the navigation, and nothing is read for them.
-  it('has no Proposals or Services entry', () => {
-    mockIsPlatformAdmin = true;
-    workspaces('team-a');
-    renderShell('/workspaces/team-a/sandboxes');
-
-    const labels = navLinks().map(([label]) => label);
-    expect(labels).not.toContain('Proposals');
-    expect(labels).not.toContain('Services');
-    expect(screen.queryByTestId('proposals-badge')).not.toBeInTheDocument();
-  });
-
   // The last entry of the switcher is the way back to the list of
   // workspaces, for everyone, and there it holds no workspace.
   it('goes to the list of workspaces from the switcher', async () => {
-    mockIsPlatformAdmin = true;
-    workspaces('team-a', 'team-b');
     renderShell('/workspaces/team-b/providers');
 
     fireEvent.click(screen.getByTestId('workspace-switcher'));
@@ -257,15 +249,31 @@ describe('AppLayout navigation', () => {
     expect(await screen.findByTestId('workspace-switcher')).toHaveTextContent(
       'Select workspace',
     );
-    // With no workspace chosen, the navigation holds the platform's pages.
-    expect(navLinks()).toEqual(PLATFORM_ENTRIES);
+    expect(currentNavItem()).toHaveTextContent(/^Workspaces$/);
+  });
+
+  it('counts the requests that wait, live where the server says them', () => {
+    mockSummary.totalPending = 2;
+    const { unmount } = renderShell('/workspaces/team-a/sandboxes');
+    const requests = () => primaryNav().getByRole('link', { name: /Requests/ });
+    expect(requests()).toHaveAccessibleName('Requests, 2 waiting');
+    unmount();
+
+    mockLive = {
+      connected: true,
+      sandboxes: [],
+      requests: [
+        { id: '1', workspace: 'a', sandbox: 'b', agent: 'Codex', host: 'x' },
+      ],
+    };
+    renderShell('/workspaces/team-a/sandboxes');
+    expect(requests()).toHaveAccessibleName('Requests, 1 waiting');
   });
 
   // The shell reads it on every page, so at the navigation's pace, and not
   // at all for a user the gateway gives no role.
   it('reads the workspaces at the navigation pace', () => {
     renderShell('/workspaces');
-
     expect(mockUseWorkspaces).toHaveBeenCalledWith(undefined, {
       enabled: true,
       refetchInterval: NAV_COUNT_POLL_MS,
@@ -276,7 +284,6 @@ describe('AppLayout navigation', () => {
     mockIsUser = false;
     mockIsUnentitled = true;
     renderShell('/workspaces');
-
     expect(mockUseWorkspaces).toHaveBeenCalledWith(undefined, {
       enabled: false,
       refetchInterval: NAV_COUNT_POLL_MS,
@@ -284,43 +291,77 @@ describe('AppLayout navigation', () => {
   });
 });
 
-// Unentitled users keep the masthead (theme, identity, sign-out) but must not
-// see side nav, the nav toggle, or the gateway health chip.
-describe('AppLayout entitlement chrome', () => {
+describe('AppLayout in the Mac app', () => {
+  const postMessage = jest.fn();
+  const native = window as unknown as { webkit?: unknown };
   beforeEach(() => {
-    mockIsPlatformAdmin = false;
-    mockIsUser = false;
-    mockIsUnentitled = true;
-    mockUser = { subject: 'user-1', roles: [] };
+    postMessage.mockReset();
+    native.webkit = { messageHandlers: { native: { postMessage } } };
+  });
+  afterEach(() => {
+    delete native.webkit;
   });
 
-  it('hides side nav, nav toggle, and gateway health when unentitled', () => {
+  const inTopBar = (child: React.ReactNode) =>
+    render(
+      <MemoryRouter
+        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+      >
+        <AppLayout>
+          <div className="os-top">{child}</div>
+        </AppLayout>
+      </MemoryRouter>,
+    );
+
+  it('moves the window when its top bar is grabbed, not its buttons', () => {
+    inTopBar(
+      <>
+        <h1>Agents</h1>
+        <button>
+          <i>Find</i>
+        </button>
+      </>,
+    );
+    fireEvent.mouseDown(screen.getByText('Find'));
+    expect(postMessage).not.toHaveBeenCalledWith({ type: 'drag' });
+    fireEvent.mouseDown(screen.getByRole('heading', { name: 'Agents' }));
+    expect(postMessage).toHaveBeenCalledWith({ type: 'drag' });
+  });
+
+  it('says when alerts are off, and leads to where they are turned on', () => {
+    inTopBar(null);
+    expect(screen.queryByText('Alerts are off')).toBeNull();
+    act(() => {
+      window.dispatchEvent(new CustomEvent('native-alerts', { detail: 'off' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Alerts are off' }));
+    expect(postMessage).toHaveBeenCalledWith({ type: 'alert-settings' });
+  });
+});
+
+// Someone the gateway gives no role keeps their identity and the way out, and
+// sees nothing that leads nowhere.
+describe('AppLayout entitlement chrome', () => {
+  it('has no navigation and no gateway health when unentitled', () => {
+    mockIsUser = false;
+    mockIsUnentitled = true;
     renderShell('/workspaces');
 
     expect(
-      screen.queryByRole('navigation', {
-        name: 'Primary navigation',
-        hidden: true,
-      }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Global navigation' }),
+      screen.queryByRole('navigation', { name: 'Primary navigation' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('gateway-status-region'),
     ).not.toBeInTheDocument();
-
-    expect(screen.getByTestId('theme-toggle')).toBeInTheDocument();
-    expect(screen.getByTestId('current-user')).toBeInTheDocument();
+    openMenu();
+    expect(screen.getByTestId('view-identity')).toBeInTheDocument();
+    expect(screen.getByTestId('logout')).toBeInTheDocument();
   });
 });
 
 // What `openshell whoami` prints, for the session the dashboard is using.
 describe('AppLayout identity', () => {
   beforeEach(() => {
-    mockIsPlatformAdmin = false;
-    mockIsUser = true;
-    mockIsUnentitled = false;
     mockUser = {
       subject: 'f3b1c2d4',
       displayName: 'Ada Lovelace',
@@ -330,11 +371,31 @@ describe('AppLayout identity', () => {
     };
   });
 
-  it('shows the signed-in identity from the user menu', async () => {
+  it('names the user and what they may do', () => {
+    renderShell('/workspaces');
+    expect(screen.getByTestId('current-user')).toHaveTextContent(
+      'Ada Lovelace',
+    );
+    expect(screen.getByTestId('current-user')).toHaveTextContent(
+      'Standard user',
+    );
+  });
+
+  it('says nothing of a user where nobody signs in', () => {
+    mockIsAuthDisabled = true;
+    renderShell('/workspaces');
+    expect(screen.queryByTestId('current-user')).toBeNull();
+    openMenu();
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['About']);
+  });
+
+  it('shows the signed-in identity from the menu, and closes it', () => {
     renderShell('/workspaces');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await pickFromUserMenu('view-identity');
+    pickFromMenu('view-identity');
 
     const dialog = within(
       screen.getByRole('dialog', { name: 'Signed-in identity' }),
@@ -350,27 +411,16 @@ describe('AppLayout identity', () => {
       'openshell-user',
     );
     expect(dialog.getByTestId('identity-scopes')).toHaveTextContent('openid');
-    expect(dialog.getByTestId('identity-scopes')).toHaveTextContent(
-      'sandbox:read',
-    );
-  });
-
-  it('closes the identity again', async () => {
-    renderShell('/workspaces');
-    await pickFromUserMenu('view-identity');
 
     const closeButtons = screen.getAllByRole('button', { name: 'Close' });
     fireEvent.click(closeButtons[closeButtons.length - 1]);
-
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('offers the identity even before the gateway has answered', async () => {
+  it('offers the identity even before the gateway has answered', () => {
     mockUser = undefined;
     renderShell('/workspaces');
-
-    await pickFromUserMenu('view-identity');
-
+    pickFromMenu('view-identity');
     expect(screen.getByTestId('identity-subject')).toHaveTextContent('None');
   });
 });

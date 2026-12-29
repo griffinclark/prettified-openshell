@@ -120,6 +120,12 @@ const routes: [string, RouteHandler][] = [
     ({ workspace, sandbox }) => data.attachedProviders(workspace, sandbox),
   ],
 
+  // Sandbox files
+  [
+    'GET /api/v1/workspaces/:workspace/sandboxes/:sandbox/files/list',
+    (_params, query) => data.fileList(query.get('path') ?? undefined),
+  ],
+
   // Sandbox services
   [
     'GET /api/v1/workspaces/:workspace/sandboxes/:sandbox/services',

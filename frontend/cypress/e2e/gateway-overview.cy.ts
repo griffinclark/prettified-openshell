@@ -14,18 +14,21 @@ describe('Gateway Overview', () => {
     cy.contains('h1', 'Gateway').should('be.visible');
   });
 
-  // The health check's answer is the masthead's, on every page.
-  it('shows the gateway as healthy in the masthead', () => {
+  // The health check's answer is the sidebar's, on every page.
+  it('says in the sidebar that the gateway is reached', () => {
     cy.get('[data-testid="gateway-status-indicator"]').should(
       'contain.text',
-      'Healthy',
+      'Connected',
     );
   });
 
   // The status the gateway reports for itself sits with its version.
   it('shows the status the gateway reports', () => {
     cy.get('[data-testid="gateway-facts"]').within(() => {
-      cy.get('[data-testid="gateway-status"]').should('contain.text', 'HEALTHY');
+      cy.get('[data-testid="gateway-status"]').should(
+        'contain.text',
+        'HEALTHY',
+      );
     });
   });
 

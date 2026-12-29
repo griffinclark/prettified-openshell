@@ -1,3 +1,4 @@
+import agents from './locales/en/agents';
 import auth from './locales/en/auth';
 import common from './locales/en/common';
 import crossWorkspace from './locales/en/crossWorkspace';
@@ -7,6 +8,7 @@ import workspaces from './locales/en/workspaces';
 
 export const catalogs = {
   en: {
+    agents,
     common,
     auth,
     workspaces,

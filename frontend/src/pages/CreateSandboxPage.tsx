@@ -429,10 +429,9 @@ const CreateSandboxPage: React.FC<CreateSandboxPageProps> = ({
         flexWrap={{ default: 'nowrap' }}
       >
         <FlexItem>
-          <Title headingLevel="h1">Create sandbox</Title>
+          <Title headingLevel="h1">New agent</Title>
           <Content component="p">
-            An isolated environment for an agent, in {workspace}. It runs until
-            you delete it.
+            A sandbox for an agent, in {workspace}. It runs until you delete it.
           </Content>
         </FlexItem>
         <FlexItem>

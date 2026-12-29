@@ -18,14 +18,7 @@ import {
   TextArea,
   TextInput,
 } from '@patternfly/react-core';
-import { TAB_CONTENT_HEIGHT, TERMINAL_FONT_SIZE } from '../../constants';
-import { Terminal } from '@xterm/xterm';
-import type { ITheme } from '@xterm/xterm';
-import { FitAddon } from '@xterm/addon-fit';
-import { WebLinksAddon } from '@xterm/addon-web-links';
-import { getApiBasePath } from '../../api/client';
-import { useTheme } from '../../app/theme';
-import type { Theme } from '../../app/theme';
+import { TAB_CONTENT_HEIGHT } from '../../constants';
 import KeyValueEditor from '../KeyValueEditor';
 import { isUnsplitCommand, parseCommand } from '../../utils/sandboxOptions';
 import {
@@ -36,44 +29,8 @@ import type {
   TerminalSessionOptions,
   TerminalStartMessage,
 } from '../../utils/terminalSession';
-import '@xterm/xterm/css/xterm.css';
-
-// xterm.js theme requires literal color values (rendered on canvas, not CSS),
-// so the dashboard's two themes are two literal palettes rather than tokens.
-// The dark one keeps xterm's own ANSI colours, which are made for a dark
-// background. The light one needs all sixteen: xterm's defaults include a
-// white and a bright white, which on a white background are no text at all,
-// and pale yellows and cyans that barely read. Its cursor and selection are
-// set for the same reason: xterm's defaults for both are white.
-const TERM_COLOURS: Record<
-  Theme,
-  ITheme & { background: string; foreground: string }
-> = {
-  dark: { background: '#1e1e1e', foreground: '#d4d4d4', cursor: '#d4d4d4' },
-  light: {
-    background: '#ffffff',
-    foreground: '#151515',
-    cursor: '#151515',
-    cursorAccent: '#ffffff',
-    selectionBackground: '#b9d7f5',
-    black: '#151515',
-    red: '#a30000',
-    green: '#2d6a24',
-    yellow: '#795600',
-    blue: '#004d99',
-    magenta: '#7c2a8c',
-    cyan: '#005f60',
-    white: '#4d4d4d',
-    brightBlack: '#6a6e73',
-    brightRed: '#c9190b',
-    brightGreen: '#3d7317',
-    brightYellow: '#8a6200',
-    brightBlue: '#0066cc',
-    brightMagenta: '#8f3ba3',
-    brightCyan: '#007078',
-    brightWhite: '#383838',
-  },
-};
+import { TERMINAL_THEME, openTerminal } from '../../utils/terminal';
+import type { OpenTerminal } from '../../utils/terminal';
 
 type SandboxTerminalTabProps = {
   workspace: string;
@@ -85,19 +42,14 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   sandboxName,
 }) => {
   const termRef = useRef<HTMLDivElement>(null);
-  // The terminal of the session that is open, so that a theme toggle can
-  // recolour it where it stands instead of cutting the session to rebuild it.
-  const terminalRef = useRef<Terminal | null>(null);
-  const { theme } = useTheme();
-  const colours = TERM_COLOURS[theme];
+  // The session that is open.
+  const sessionRef = useRef<OpenTerminal | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exitCode, setExitCode] = useState<number | null>(null);
   // The socket closed without saying how the session ended: a proxy that
   // timed out, a BFF that went away, a network that dropped.
   const [isCut, setCut] = useState(false);
-  // Closes the socket and disposes the terminal of the session that is open.
-  const sessionCleanupRef = useRef<(() => void) | null>(null);
 
   // The options form. They apply to the next session; the one that is open
   // keeps what it started with (startRef).
@@ -109,8 +61,8 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
   const startRef = useRef<TerminalStartMessage>({ type: 'start' });
 
   const disconnect = () => {
-    sessionCleanupRef.current?.();
-    sessionCleanupRef.current = null;
+    sessionRef.current?.close();
+    sessionRef.current = null;
   };
 
   const connect = () => {
@@ -124,101 +76,31 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     setCut(false);
     setConnected(false);
 
-    const terminal = new Terminal({
-      cursorBlink: false,
-      fontSize: TERMINAL_FONT_SIZE,
-      lineHeight: 1.35,
-      letterSpacing: 0,
-      fontFamily: "'JetBrains Mono', var(--pf-t--global--font--family--mono)",
-      theme: colours,
+    sessionRef.current = openTerminal({
+      element: termRef.current,
+      // start=message: the first frame says what to run. The options go in a
+      // frame, not in this URL, so that environment values stay out of access
+      // logs.
+      path: `/api/v1/workspaces/${encodeURIComponent(workspace)}/sandboxes/${encodeURIComponent(sandboxName)}/terminal?start=message`,
+      start: startRef.current,
+      onOpen: () => setConnected(true),
+      onError: () => {
+        setError('Terminal connection failed');
+        setConnected(false);
+      },
+      onEnd: (end) => {
+        setConnected(false);
+        if (end.kind === 'cut') {
+          // Nothing more will arrive on this socket, so the tab must not go
+          // on looking as if it were still connecting.
+          setCut(true);
+        } else if (end.kind === 'exited') {
+          setExitCode(end.code);
+        } else {
+          setError(end.reason);
+        }
+      },
     });
-    terminalRef.current = terminal;
-    const fitAddon = new FitAddon();
-    terminal.loadAddon(fitAddon);
-    terminal.loadAddon(new WebLinksAddon());
-    terminal.open(termRef.current);
-    fitAddon.fit();
-
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const basePath = getApiBasePath();
-    // start=message: the first frame says what to run (see onopen). The
-    // options go in a frame, not in this URL, so that environment values
-    // stay out of access logs.
-    const wsUrl = `${protocol}//${window.location.host}${basePath}/api/v1/workspaces/${encodeURIComponent(workspace)}/sandboxes/${encodeURIComponent(sandboxName)}/terminal?cols=${terminal.cols}&rows=${terminal.rows}&start=message`;
-
-    const ws = new WebSocket(wsUrl);
-    // A session that was replaced must not report into the one that
-    // replaced it.
-    let current = true;
-
-    ws.binaryType = 'arraybuffer';
-
-    ws.onopen = () => {
-      if (!current) {
-        return;
-      }
-      ws.send(JSON.stringify(startRef.current));
-      setConnected(true);
-    };
-
-    ws.onmessage = (event) => {
-      if (event.data instanceof ArrayBuffer) {
-        terminal.write(new Uint8Array(event.data));
-      }
-    };
-
-    ws.onclose = (event) => {
-      if (!current) {
-        return;
-      }
-      setConnected(false);
-      if (!event.reason) {
-        // Nothing more will arrive on this socket, so the tab must not go on
-        // looking as if it were still connecting.
-        setCut(true);
-        return;
-      }
-      // A session that ran closes with its exit code as the reason; one that
-      // was refused closes with why.
-      if (/^-?\d+$/.test(event.reason)) {
-        setExitCode(parseInt(event.reason, 10));
-      } else {
-        setError(event.reason);
-      }
-    };
-
-    ws.onerror = () => {
-      if (!current) {
-        return;
-      }
-      setError('Terminal connection failed');
-      setConnected(false);
-    };
-
-    terminal.onData((data) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(new TextEncoder().encode(data));
-      }
-    });
-
-    terminal.onResize(({ cols, rows }) => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'resize', cols, rows }));
-      }
-    });
-
-    const resizeObserver = new ResizeObserver(() => fitAddon.fit());
-    resizeObserver.observe(termRef.current);
-
-    sessionCleanupRef.current = () => {
-      current = false;
-      resizeObserver.disconnect();
-      ws.close();
-      terminal.dispose();
-      if (terminalRef.current === terminal) {
-        terminalRef.current = null;
-      }
-    };
   };
 
   useEffect(() => {
@@ -226,14 +108,6 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
     return disconnect;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace, sandboxName]);
-
-  // Toggling the theme recolours the session that is open. Reconnecting for
-  // it would throw away whatever is on the screen and whatever is running.
-  useEffect(() => {
-    if (terminalRef.current) {
-      terminalRef.current.options.theme = colours;
-    }
-  }, [colours]);
 
   const startSession = () => {
     const { message, error: startError } = terminalStartMessage(options);
@@ -421,7 +295,7 @@ const SandboxTerminalTab: React.FC<SandboxTerminalTabProps> = ({
           data-testid="terminal-container"
           style={{
             height: TAB_CONTENT_HEIGHT,
-            backgroundColor: colours.background,
+            backgroundColor: TERMINAL_THEME.background,
             borderRadius: 'var(--pf-t--global--border--radius--small)',
             padding: 'var(--pf-t--global--spacer--xs)',
           }}

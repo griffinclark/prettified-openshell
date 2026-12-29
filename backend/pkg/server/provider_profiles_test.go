@@ -75,7 +75,7 @@ func TestProviderProfileRoutesInBothScopes(t *testing.T) {
 		}
 		for _, request := range requests {
 			recorder := httptest.NewRecorder()
-			router.ServeHTTP(recorder, httptest.NewRequest(request.method, request.path, strings.NewReader(request.body)))
+			router.ServeHTTP(recorder, newLocalRequest(request.method, request.path, strings.NewReader(request.body)))
 			if recorder.Code != request.want {
 				t.Fatalf("%s %s = %d, want %d; body: %s", request.method, request.path, recorder.Code, request.want, recorder.Body.String())
 			}
@@ -99,7 +99,7 @@ func TestProviderProfileRoutesNeedAWorkspaceName(t *testing.T) {
 	app.SetProviderProfiles(store)
 
 	recorder := httptest.NewRecorder()
-	app.Routes().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/workspaces//provider-profiles", nil))
+	app.Routes().ServeHTTP(recorder, newLocalRequest(http.MethodGet, "/api/v1/workspaces//provider-profiles", nil))
 	if recorder.Code == http.StatusOK || len(store.calls) != 0 {
 		t.Errorf("GET /api/v1/workspaces//provider-profiles = %d and reached the store (%v), want neither", recorder.Code, store.calls)
 	}
@@ -123,7 +123,7 @@ func TestPlatformProviderProfileRoutesNeedABearer(t *testing.T) {
 	}
 	for _, request := range requests {
 		recorder := httptest.NewRecorder()
-		router.ServeHTTP(recorder, httptest.NewRequest(request.method, request.path, strings.NewReader(`{}`)))
+		router.ServeHTTP(recorder, newLocalRequest(request.method, request.path, strings.NewReader(`{}`)))
 		if recorder.Code != http.StatusUnauthorized {
 			t.Errorf("%s %s without a bearer = %d, want 401", request.method, request.path, recorder.Code)
 		}
@@ -133,7 +133,7 @@ func TestPlatformProviderProfileRoutesNeedABearer(t *testing.T) {
 	}
 
 	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/provider-profiles", nil)
+	request := newLocalRequest(http.MethodGet, "/api/v1/provider-profiles", nil)
 	request.Header.Set("x-forwarded-access-token", "test-token")
 	router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK || !reflect.DeepEqual(store.calls, []string{"list platform"}) {

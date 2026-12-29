@@ -128,9 +128,13 @@ func reserveTCPAddr(t *testing.T) string {
 
 func startServeInbound(t *testing.T, server *http.Server, certPath, keyPath string) <-chan error {
 	t.Helper()
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- serveInbound(server, certPath, keyPath)
+		errCh <- serveInbound(server, listener, certPath, keyPath)
 	}()
 	return errCh
 }

@@ -26,6 +26,8 @@ export const sandboxKeys = {
   scope: (workspace: string) => ['sandboxes', workspace] as const,
   logs: (workspace: string, name: string, filters: LogFilters) =>
     ['sandbox-logs', workspace, name, filters] as const,
+  files: (workspace: string, name: string, path = '') =>
+    ['sandbox-files', workspace, name, path] as const,
   providers: (workspace: string, name: string) =>
     ['sandbox-providers', workspace, name] as const,
   services: (workspace: string, sandbox: string) =>

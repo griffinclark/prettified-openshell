@@ -83,7 +83,7 @@ func TestSandboxSettingsRoutes(t *testing.T) {
 			app := NewApp(sdk, nil, auth.New(auth.Config{Disabled: true}), "", models.AuthConfigResponse{AuthDisabled: true})
 
 			recorder := httptest.NewRecorder()
-			app.Routes().ServeHTTP(recorder, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))
+			app.Routes().ServeHTTP(recorder, newLocalRequest(tc.method, tc.path, strings.NewReader(tc.body)))
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("%s %s = %d; body: %s", tc.method, tc.path, recorder.Code, recorder.Body.String())
 			}
@@ -108,7 +108,7 @@ func TestSandboxSettingsRoutesRequireAuth(t *testing.T) {
 	const path = "/api/v1/workspaces/team-a/sandboxes/agent-1/settings"
 	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
 		recorder := httptest.NewRecorder()
-		router.ServeHTTP(recorder, httptest.NewRequest(method, path+"?key=k", strings.NewReader(`{"key":"k","value":"v"}`)))
+		router.ServeHTTP(recorder, newLocalRequest(method, path+"?key=k", strings.NewReader(`{"key":"k","value":"v"}`)))
 		if recorder.Code != http.StatusUnauthorized {
 			t.Errorf("%s without a bearer = %d, want 401", method, recorder.Code)
 		}

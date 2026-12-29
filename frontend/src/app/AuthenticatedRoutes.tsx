@@ -27,15 +27,17 @@ import WorkspaceListPage from '../pages/WorkspaceListPage';
 import WorkspaceDetailPage from '../pages/WorkspaceDetailPage';
 import SandboxDetailPage from '../pages/SandboxDetailPage';
 import ProviderDetailPage from '../pages/ProviderDetailPage';
-import ProposalsPage from '../pages/ProposalsPage';
 import ProviderProfilesPage from '../pages/ProviderProfilesPage';
 import GlobalPolicyPage from '../pages/GlobalPolicyPage';
 import CreateSandboxPage from '../pages/CreateSandboxPage';
 import SettingsPage from '../pages/SettingsPage';
+import AgentsPage from '../frame/AgentsPage';
+import RequestsPage from '../frame/RequestsPage';
 import WorkspaceGate from '../components/WorkspaceGate';
 import { useUserRole } from '../api/rbac';
 import { useWorkspaces } from '../api/workspaces';
 import { useI18n } from '../i18n';
+import { sandboxPath } from '../utils/workspaceNames';
 import AppLayout from './AppLayout';
 import {
   NAV_SECTIONS,
@@ -142,17 +144,59 @@ const WorkspaceSectionRoute: React.FC<{ section: NavSection }> = ({
   );
 };
 
-const SandboxDetailRoute: React.FC = () => {
-  const { workspace, sandbox } = useParams<{
+// The agents of a workspace, and the one that is selected.
+const AgentsRoute: React.FC = () => {
+  const { workspace = '', sandbox } = useParams<{
     workspace: string;
     sandbox: string;
   }>();
-  if (!workspace || !sandbox) {
-    return <Navigate to="/workspaces" replace />;
+  const [searchParams] = useSearchParams();
+  const tab = searchParams.get('tab');
+  // An agent's page used to have tabs. Its requests are on the page itself
+  // now, and the other tabs under its details.
+  if (sandbox && tab) {
+    const path = sandboxPath(workspace, sandbox);
+    return (
+      <Navigate
+        to={
+          tab === 'proposals'
+            ? path
+            : `${path}/details?tab=${encodeURIComponent(tab)}`
+        }
+        replace
+      />
+    );
+  }
+  if (!sandbox && searchParams.get('view') === 'table') {
+    return <WorkspaceSectionRoute section="sandboxes" />;
   }
   return (
+    <WorkspaceGate workspace={workspace}>
+      <AgentsPage />
+    </WorkspaceGate>
+  );
+};
+
+const SandboxDetailRoute: React.FC = () => {
+  const { t } = useI18n('agents');
+  const { workspace = '', sandbox = '' } = useParams<{
+    workspace: string;
+    sandbox: string;
+  }>();
+  return (
     <>
-      <SectionCrumbs workspace={workspace} section="sandboxes" leaf={sandbox} />
+      <PageBreadcrumb>
+        <Breadcrumb>
+          <BreadcrumbItem
+            render={({ className }) => (
+              <Link className={className} to={sandboxPath(workspace, sandbox)}>
+                {sandbox}
+              </Link>
+            )}
+          />
+          <BreadcrumbItem isActive>{t('detail.allDetails')}</BreadcrumbItem>
+        </Breadcrumb>
+      </PageBreadcrumb>
       <SandboxDetailPage workspace={workspace} sandboxName={sandbox} />
     </>
   );
@@ -169,7 +213,7 @@ const CreateSandboxRoute: React.FC = () => {
       <SectionCrumbs
         workspace={workspace}
         section="sandboxes"
-        leaf="Create sandbox"
+        leaf="New agent"
       />
       {/* Read the workspace first, as its section pages do: someone who is
           not a member is told so, not given a form the gateway will refuse. */}
@@ -295,9 +339,9 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
           </AdminRoute>
         }
       />
-      {/* Not behind AdminRoute: a standard user reviews the proposals of the
+      {/* Not behind AdminRoute: a standard user answers the requests in the
           workspaces they are in. */}
-      <Route path="/proposals" element={<ProposalsPage />} />
+      <Route path="/proposals" element={<RequestsPage />} />
       <Route
         path="/provider-profiles"
         element={
@@ -311,13 +355,19 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
         path="/workspaces/:workspace"
         element={<WorkspaceHomeRedirect />}
       />
-      {NAV_SECTIONS.map((section) => (
-        <Route
-          key={section}
-          path={`/workspaces/:workspace/${section}`}
-          element={<WorkspaceSectionRoute section={section} />}
-        />
-      ))}
+      <Route
+        path="/workspaces/:workspace/sandboxes/:sandbox?"
+        element={<AgentsRoute />}
+      />
+      {NAV_SECTIONS.filter((section) => section !== 'sandboxes').map(
+        (section) => (
+          <Route
+            key={section}
+            path={`/workspaces/:workspace/${section}`}
+            element={<WorkspaceSectionRoute section={section} />}
+          />
+        ),
+      )}
       {/* Proposals and services were pages of a workspace; they are on each
           sandbox's page now. */}
       {['proposals', 'services'].map((old) => (
@@ -328,7 +378,7 @@ const AuthenticatedRoutes: React.FC<{ sessionAlert?: React.ReactNode }> = ({
         />
       ))}
       <Route
-        path="/workspaces/:workspace/sandboxes/:sandbox"
+        path="/workspaces/:workspace/sandboxes/:sandbox/details"
         element={<SandboxDetailRoute />}
       />
       {/* Not under sandboxes/: a sandbox may be named anything a DNS label

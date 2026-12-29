@@ -13,16 +13,20 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/ai-openshell/console/backend/pkg/auth"
+	"github.com/ai-openshell/console/backend/pkg/desktop"
 	"github.com/ai-openshell/console/backend/pkg/models"
+	_ "github.com/ai-openshell/console/backend/pkg/reconnect"
 	"github.com/ai-openshell/console/backend/pkg/server"
 )
 
@@ -59,6 +63,10 @@ func main() {
 		logoutURL         = flag.String("logout-url", envOr("LOGOUT_URL", "/oauth2/sign_out?rd=/oauth2/sign_in"), "auth proxy sign-out URL to redirect to on logout (env LOGOUT_URL)")
 		defaultImage      = flag.String("default-sandbox-image", envOr("DEFAULT_SANDBOX_IMAGE", ""), "image the Create sandbox form offers as the default and sends; empty leaves the choice to the gateway, whose default no API names (env DEFAULT_SANDBOX_IMAGE)")
 		defaultImageAbout = flag.String("default-sandbox-image-description", envOr("DEFAULT_SANDBOX_IMAGE_DESCRIPTION", ""), "one line about what the default sandbox image holds, shown beside it (env DEFAULT_SANDBOX_IMAGE_DESCRIPTION)")
+		allowedHosts      = flag.String("allowed-hosts", envOr("ALLOWED_HOSTS", ""), "comma-separated host names, beside localhost, that a dashboard with sign-in off answers to (env ALLOWED_HOSTS)")
+		desktopMode       = flag.Bool("desktop", false, "run as the Mac app's own server: a free port on this machine, for the app's window only, until standard input closes")
+		gatewayName       = flag.String("gateway-name", envOr("OPENSHELL_GATEWAY", ""), "with -desktop: the openshell CLI's gateway to use instead of its active one (env OPENSHELL_GATEWAY)")
+		placeName         = flag.String("place", envOr("PLACE_NAME", ""), "what to call the place where agents run; the default is This Mac for a gateway on this machine, else its name (env PLACE_NAME)")
 	)
 	flag.Parse()
 
@@ -71,6 +79,31 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+
+	var desk *desktopApp
+	if *desktopMode {
+		if *gatewayURL == defaultGatewayURL {
+			*gatewayURL = ""
+		}
+		var err error
+		if desk, err = newDesktopApp(*gatewayURL, *gatewayName); err != nil {
+			failDesktop(err)
+		}
+		*gatewayURL = desk.gateway.URL
+		if desk.gateway.CACert != "" {
+			*gatewayCACert, *gatewayClientCert, *gatewayClientKey = desk.gateway.CACert, desk.gateway.ClientCert, desk.gateway.ClientKey
+		}
+		*listenAddress, *port, *authDisabled = "127.0.0.1", "0", true
+		*tlsCert, *tlsKey = "", ""
+	}
+
+	if *placeName == "" && *authDisabled {
+		gateway := desktop.Gateway{URL: *gatewayURL}
+		if desk != nil {
+			gateway = desk.gateway
+		}
+		*placeName = gateway.Place()
 	}
 
 	warnGatewayConfig(*gatewayURL, *gatewayCACert, *authDisabled)
@@ -90,6 +123,7 @@ func main() {
 		AdminRole:           *adminRole,
 		UserRole:            *userRole,
 		LogoutURL:           *logoutURL,
+		Place:               *placeName,
 		DefaultSandboxImage: models.NewDefaultSandboxImage(*defaultImage, *defaultImageAbout),
 		Features: models.FeatureFlags{
 			Terminal:          envOr("FEATURE_TERMINAL", "true") == "true",
@@ -104,6 +138,9 @@ func main() {
 
 	clients, err := newGatewayClients(*gatewayURL, *gatewayCACert, *gatewayClientCert, *gatewayClientKey)
 	if err != nil {
+		if desk != nil {
+			failDesktop(errors.New("the gateway's address or certificates are not usable"))
+		}
 		exitOnError("gateway client setup failed", err)
 	}
 	defer clients.Close()
@@ -114,10 +151,18 @@ func main() {
 	app.SetGatewayReleaseLine(line)
 	app.SetProviderCredentialKeys(clients.raw)
 	app.SetProviderProfiles(clients.raw)
+	app.SetAllowedHosts(strings.Split(*allowedHosts, ","))
+	if desk != nil {
+		app.SetDesktop(desk.session, desk.shell)
+	}
 
 	addr := net.JoinHostPort(*listenAddress, *port)
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		exitOnError("cannot listen", err)
+	}
 	slog.Info("console BFF listening",
-		"addr", addr,
+		"addr", listener.Addr().String(),
 		"scheme", inboundScheme(*tlsCert, *tlsKey),
 		"gateway", *gatewayURL,
 		"static", *staticDir,
@@ -128,17 +173,26 @@ func main() {
 	requestCtx, cancelRequests := context.WithCancel(context.Background())
 	defer cancelRequests()
 
-	server := newInboundServer(addr, app.Routes())
-	server.BaseContext = func(net.Listener) context.Context {
+	inbound := newInboundServer(addr, app.Routes())
+	inbound.BaseContext = func(net.Listener) context.Context {
 		return requestCtx
 	}
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- serveInbound(server, *tlsCert, *tlsKey)
+		errCh <- serveInbound(inbound, listener, *tlsCert, *tlsKey)
 	}()
 
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+
+	// The Mac app ends the server by closing its end of the pipe, which also
+	// happens if it crashes.
+	appEnded := make(chan error, 1)
+	if desk != nil {
+		go func() {
+			appEnded <- desk.serve(requestCtx, app, clients.sdk.Policy(), listener.Addr(), *placeName)
+		}()
+	}
 
 	select {
 	case err := <-errCh:
@@ -146,6 +200,9 @@ func main() {
 			exitOnError("server exited", err)
 		}
 		return
+	case err := <-appEnded:
+		slog.Info("shutting down BFF with the app", "error", err)
+		cancelRequests()
 	case sig := <-sigCh:
 		signal.Stop(sigCh)
 		slog.Info("shutting down BFF", "signal", sig.String())
@@ -154,7 +211,7 @@ func main() {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), serverShutdownTimeout)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
+	if err := inbound.Shutdown(shutdownCtx); err != nil {
 		exitOnError("server shutdown failed", err)
 	}
 

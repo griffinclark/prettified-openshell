@@ -7,6 +7,7 @@ Web admin UI for [OpenShell](https://github.com/NVIDIA/OpenShell): a Go BFF and 
 ```
 frontend/           React + TypeScript + PatternFly 6
   src/app/          App shell (App.tsx), routes (AuthenticatedRoutes.tsx, AppRoutes.tsx), layout, theme
+  src/frame/        The agents frame: list, details, requests, shells, and the one stylesheet (frame.css)
   src/pages/        Page components: flat files, self-contained
   src/components/   Shared components (shared hooks are in src/hooks/, helpers in src/utils/)
   src/api/          REST client (client.ts), hooks, queryKeys.ts
@@ -20,7 +21,10 @@ backend/            Go BFF; the compat suite is in test/compat/ (make compat, ne
   pkg/apiutils/     Shared HTTP helpers (WriteJSON, WriteError, DecodeBody, ResponseCode)
   pkg/auth/         Reads the bearer from the request (proxy.go)
   pkg/clients/      Bearer forwarding (auth.go) and the direct gRPC calls (raw*.go)
+  pkg/live/         Follows the gateway: the event stream and what an alert says
+  pkg/desktop/      What the Mac app needs of its server
   pkg/models/       Response DTOs (From*() converters) and request builders
+mac/                The Mac app (Swift): window, menu bar item, notifications; build.sh
 scripts/            Release and CI tooling (gateway-range.mjs, release/, retag-image.sh) and dev-env.sh (the local stack)
 deploy/             Dockerfile, Helm chart (helm/console), Keycloak realm (keycloak/), local stack (dev/), compat stack and gateway pins (ci/)
 docs/               Guides (install, install-local, install-kubernetes, authentication, configuration, compatibility, development, architecture, releasing, agent-starters) and ADRs (adrs/)
@@ -36,6 +40,7 @@ make test           # frontend unit tests + go tests
 make lint           # eslint + prettier check + golangci-lint
 make typecheck      # tsc --noEmit
 make build          # build the container image
+make mac            # build the Mac app into mac/build/
 ```
 
 `make dev` talks to the gateway `make gateway` starts. `make dev-full` adds Keycloak and the auth proxy and serves the UI behind sign-in on `http://localhost:4180`. For a gateway of your own, point `OPENSHELL_GATEWAY_URL` and the TLS variables at it ([docs/configuration.md](docs/configuration.md#connecting-to-a-gateway-outside-the-chart)); the rest is in [docs/development.md](docs/development.md).
@@ -47,6 +52,8 @@ make build          # build the container image
 - **The gateway's API as it is, through the OpenShell Go SDK** ([ADR 0003](docs/adrs/0003-gateway-api-openshell-sdk.md)). Never invent RPCs, fields, lifecycle states or objects: Sandbox is the object the gateway has, labels categorize, and there is no Agent. The BFF translates nothing. Bodies mirror the gateway's messages, and when the gateway wants something a particular way (a credential under its env var name, a provider's profile scope, a setting in its own type) the UI sends it that way; the OpenShell CLI and TUI are the reference (hard facts 8, 21 and 22 in `.claude/rules/openshell-api.md`). Use the SDK. The exceptions are three direct gRPC calls in `backend/pkg/clients`, each for a named gap in the SDK: `rawexec.go` (binary-safe upload), `rawprovider.go` with `rawprovider_allworkspaces.go` (the names of a provider's credentials) and `rawprofile.go` (provider profiles whole). Secrets never reach the browser. State is polled, and the terminal is the one WebSocket.
 - **Frontend** ([ADR 0004](docs/adrs/0004-frontend.md)). PatternFly 6 only: no other component library and no project CSS files. `src/app/` owns the frame; a page takes props, loads its data through the `src/api/` hooks and renders no app-shell chrome. Every request goes through `src/api/client.ts`. Feature flags hide features in the UI; they are not access control. New UI text goes through `useI18n` from `src/i18n`; most pages still have theirs inline.
 - **One gateway release line** ([ADR 0005](docs/adrs/0005-gateway-compatibility-and-releases.md)). A dashboard `0.1.x` is for gateways `0.1.x`. A branch is built on one OpenShell release, named in `deploy/ci/gateway-pins.json`, and every change is tested against it. The Follow upstream workflow moves the pins and the SDK, on a `bump/openshell-X.Y.Z` branch with a pull request into `main`; never move them by hand (hard facts 17 and 20).
+
+- **The local app** ([ADR 0006](docs/adrs/0006-local-app.md)). With sign-in off, on one person's machine, three rules above are narrower: the UI calls a sandbox an agent, the frame has a stylesheet of its own, and the BFF follows the gateway and streams what changed. An alert can deny and never allow. A page can ask for the Mac's shell and never turn it on. Nothing an agent wrote is typed into that shell.
 
 ## Roles
 

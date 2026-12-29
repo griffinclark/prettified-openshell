@@ -16,6 +16,8 @@ The dashboard is one process, the BFF, which also serves the built UI. Configure
 | `-tls-key` | `TLS_KEY_FILE` | | Its private key |
 | `-static-dir` | `STATIC_DIR` | | Directory of the built UI; empty serves the API only |
 | `-auth-disabled` | `AUTH_DISABLED` | `false` | `true` turns sign-in off: requests run as `dev-user` and no token goes to the gateway. Only for a dashboard that nobody else can reach: on your own machine, listening on `127.0.0.1` ([Run it on your machine](install-local.md)), or in development |
+| `-allowed-hosts` | `ALLOWED_HOSTS` | | Host names, separated by commas, that a dashboard with sign-in off answers to beside `localhost`, `127.0.0.1` and `::1`. Any other name gets a `403`, so that a web page cannot reach the dashboard under a name of its own |
+| `-place` | `PLACE_NAME` | | What the UI calls the place where agents run. Empty is *This Mac* or *This computer* for a gateway on this machine, otherwise the gateway's name |
 | `-auth-token-header` | `AUTH_TOKEN_HEADER` | `x-forwarded-access-token` | Header the auth proxy puts the access token in |
 | `-auth-user-header` | `AUTH_USER_HEADER` | `x-auth-request-user` | Header the auth proxy puts the user name in |
 | `-admin-role` | `ADMIN_ROLE` | `admin` | Role the UI shows the admin navigation for. The gateway decides access |
@@ -24,6 +26,8 @@ The dashboard is one process, the BFF, which also serves the built UI. Configure
 | `-default-sandbox-image` | `DEFAULT_SANDBOX_IMAGE` | | The image Create sandbox offers as the default, and sends as the sandbox's image. Empty leaves the choice to the gateway: its own default is not served by any API, so the form then says only that the gateway decides. Set it to the gateway's `default_image` |
 | `-default-sandbox-image-description` | `DEFAULT_SANDBOX_IMAGE_DESCRIPTION` | | One line about what that image holds, shown beside it. Ignored without an image |
 | `-gateway-release-line` | `GATEWAY_RELEASE_LINE` | compiled in | Overrides the gateway release line the build is for, as `major.minor`. For tests and local development ([the compatibility notice](compatibility.md#the-compatibility-notice)) |
+| `-desktop` | | `false` | How the Mac app starts its server: on a free port of `127.0.0.1`, for the app's window only, until standard input closes. The gateway is the one the `openshell` command line has selected, unless `-gateway-url` names another. Sign-in, the listen address, the port and HTTPS cannot be set ([ADR 0006](adrs/0006-local-app.md)) |
+| `-gateway-name` | `OPENSHELL_GATEWAY` | | With `-desktop`: the command line's gateway to use instead of the one it has selected |
 | `-healthcheck` | | | Starts no server: requests `/api/v1/healthz` on `127.0.0.1:$PORT` and exits 0 on a `200`. The chart's probes use it |
 
 The Helm chart sets `LISTEN_ADDRESS=127.0.0.1`, `AUTH_DISABLED=false`, `AUTH_TOKEN_HEADER=x-forwarded-access-token` and `AUTH_USER_HEADER=x-forwarded-user`, and fills the port, the gateway address and certificates, `ADMIN_ROLE`, `USER_ROLE`, `LOGOUT_URL` and the two `DEFAULT_SANDBOX_IMAGE` variables from its values. It cannot set any other variable; the [chart README](../deploy/helm/console/README.md) lists its values.

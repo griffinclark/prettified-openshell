@@ -31,7 +31,7 @@ describe('ProviderProfilesPage', () => {
     expect(
       screen.getByRole('heading', {
         level: 1,
-        name: 'Platform provider profiles',
+        name: 'Shared connection types',
       }),
     ).toBeVisible();
     expect(screen.getByTestId('profiles-panel')).toHaveTextContent(

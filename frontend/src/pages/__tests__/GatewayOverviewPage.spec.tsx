@@ -15,8 +15,10 @@ jest.mock('../../api/allWorkspaces', () => ({
 jest.mock('../../api/draftSummary', () => ({
   useAllWorkspacesDraftSummary: jest.fn(),
 }));
+let mockPlace: string | undefined;
 jest.mock('../../api/auth', () => ({
   useFeatureFlags: () => ({ draftPolicy: true }),
+  useAuthConfig: () => ({ data: { place: mockPlace } }),
 }));
 
 import { useAllProviders, useAllSandboxes } from '../../api/allWorkspaces';
@@ -172,6 +174,22 @@ describe('GatewayOverviewPage', () => {
   // One strip: the status the gateway reports for itself, both versions and
   // the verdict that relates them. The masthead's indicator is the health
   // check only, so DEGRADED would be said nowhere else.
+  it('is headed by the name of the place, as in the sidebar', () => {
+    mockPlace = 'This Mac';
+    mockUseGatewayInfo.mockReturnValue(
+      answered({
+        status: 'HEALTHY',
+        gatewayVersion: '0.1.2',
+        computeDrivers: [],
+      }),
+    );
+    renderPage();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'This Mac' }),
+    ).toBeInTheDocument();
+    mockPlace = undefined;
+  });
+
   it('states the status, both versions and the verdict together', () => {
     const info: GatewayInfo = {
       status: 'HEALTHY',

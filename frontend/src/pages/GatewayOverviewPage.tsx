@@ -43,7 +43,7 @@ import { Table, Tbody, Td, Th, Thead, Tr } from '@patternfly/react-table';
 import { Link } from 'react-router-dom';
 
 import { useAllProviders, useAllSandboxes } from '../api/allWorkspaces';
-import { useFeatureFlags } from '../api/auth';
+import { useAuthConfig, useFeatureFlags } from '../api/auth';
 import { useAllWorkspacesDraftSummary } from '../api/draftSummary';
 import { useGatewayCompatibility, useGatewayInfo } from '../api/gateway';
 import {
@@ -315,6 +315,8 @@ const AttentionNote: React.FC<{
 // event feed, so there is nothing to chart.
 const GatewayOverviewPage: React.FC = () => {
   const { t } = useI18n('gateway');
+  // The same name as in the sidebar.
+  const place = useAuthConfig().data?.place;
   const gateway = useGatewayInfo();
   const compatibility = useGatewayCompatibility();
   const features = useFeatureFlags();
@@ -559,7 +561,7 @@ const GatewayOverviewPage: React.FC = () => {
         >
           <FlexItem>
             <Title headingLevel="h1" className="pf-v6-u-mb-sm">
-              {t('title')}
+              {place ?? t('title')}
             </Title>
             <Content component="p">{t('description')}</Content>
           </FlexItem>

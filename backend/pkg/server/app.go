@@ -15,7 +15,9 @@ import (
 	"github.com/ai-openshell/console/backend/pkg/apiutils"
 	"github.com/ai-openshell/console/backend/pkg/auth"
 	"github.com/ai-openshell/console/backend/pkg/clients"
+	"github.com/ai-openshell/console/backend/pkg/desktop"
 	"github.com/ai-openshell/console/backend/pkg/handlers"
+	"github.com/ai-openshell/console/backend/pkg/live"
 	"github.com/ai-openshell/console/backend/pkg/models"
 	"github.com/ai-openshell/console/backend/pkg/services"
 )
@@ -45,7 +47,16 @@ type App struct { //nolint:govet // fieldalignment: readability over padding
 	templates  *handlers.TemplatesHandler
 	workspaces *handlers.WorkspacesHandler
 
+	// live follows the gateway. It is nil behind an auth proxy, where the BFF
+	// has no identity of its own to follow it with.
+	live *live.Hub
+	// desktop and localShell are set when the Mac app started the server.
+	desktop    *desktop.Session
+	localShell *handlers.LocalShellHandler
+
 	extensions []Extension
+
+	allowedHosts []string
 }
 
 // NewApp builds the application.
@@ -90,6 +101,10 @@ func NewApp(
 		services.NewServiceService(sdkClient.Services()),
 	)
 	app.extensions = extensions
+	if authMiddleware.Disabled() {
+		app.live = live.NewHub(live.NewGatewaySource(sdkClient.Sandboxes(), sdkClient.Policy()))
+		app.authConfig.Features.LiveUpdates = true
+	}
 
 	return app
 }
@@ -136,12 +151,38 @@ func (app *App) SetProviderProfiles(profiles services.ProviderProfileStore) {
 	app.providers.SetProfileStore(profiles)
 }
 
+// SetAllowedHosts names the hosts, beside this machine's own loopback names,
+// that a dashboard with sign-in off answers to. Call it before Routes.
+func (app *App) SetAllowedHosts(hosts []string) {
+	app.allowedHosts = hosts
+}
+
+// SetDesktop makes the server the Mac app's own: only its window gets in, and
+// it may offer a shell on this Mac. Call it before Routes.
+func (app *App) SetDesktop(session *desktop.Session, localShell *handlers.LocalShellHandler) {
+	app.desktop = session
+	app.localShell = localShell
+	app.authConfig.Features.Desktop = true
+}
+
+// Live is the feed of what changes on the gateway, or nil behind an auth
+// proxy.
+func (app *App) Live() *live.Hub {
+	return app.live
+}
+
 // Routes builds the chi router.
 func (app *App) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Use(chimiddleware.RequestID)
 	r.Use(chimiddleware.Logger)
 	r.Use(chimiddleware.Recoverer)
+	if app.auth.Disabled() {
+		r.Use(localGuard(app.allowedHosts))
+	}
+	if app.desktop != nil {
+		r.Use(app.desktop.Handler)
+	}
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Use(noStore)
@@ -245,6 +286,7 @@ func (app *App) Routes() http.Handler {
 					r.Get("/sandboxes/{name}/drafts/history", app.drafts.GetDraftHistory)
 					r.Post("/sandboxes/{name}/files", app.files.UploadFile)
 					r.Get("/sandboxes/{name}/files", app.files.DownloadFile)
+					r.Get("/sandboxes/{name}/files/list", app.files.ListFiles)
 
 					r.Get("/sandboxes/{name}/services", app.services.ListServices)
 					r.Post("/sandboxes/{name}/services", app.services.ExposeService)
@@ -272,6 +314,14 @@ func (app *App) Routes() http.Handler {
 					r.Delete("/provider-profiles/{profileId}", app.providers.DeleteProviderProfile)
 				})
 			})
+
+			if app.live != nil {
+				r.Get("/events", handlers.NewEventsHandler(app.live).Stream)
+			}
+			if app.localShell != nil {
+				r.Get("/local-shell", app.localShell.GetStatus)
+				r.Get("/local-shell/terminal", app.localShell.Terminal)
+			}
 
 			for _, extension := range app.extensions {
 				extension(r)

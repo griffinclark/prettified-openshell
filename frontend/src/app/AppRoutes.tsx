@@ -107,8 +107,9 @@ const AppRoutes: React.FC = () => {
   }
 
   // Dev mode (AUTH_DISABLED=true): show login page for "Continue as developer".
+  // The Mac app's own window needs none: nothing else gets this far.
   if (config?.authDisabled) {
-    if (devAuthenticated) {
+    if (devAuthenticated || config.features.desktop) {
       return <AuthenticatedRoutes />;
     }
     return (

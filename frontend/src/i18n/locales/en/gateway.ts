@@ -2,7 +2,7 @@
 export default {
   title: 'Gateway',
   description:
-    "The gateway's status, what is waiting for a decision, and what it runs on.",
+    'The OpenShell gateway here: how it is doing, what waits for a decision, and what it runs on.',
   loading: 'Loading gateway info',
   loadFailed: 'Cannot reach the OpenShell gateway',
   retry: 'Retry',

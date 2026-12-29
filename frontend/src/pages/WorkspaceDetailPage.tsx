@@ -29,26 +29,27 @@ export type WorkspaceSection =
 
 const SECTIONS: Record<WorkspaceSection, { title: string; intro: string }> = {
   sandboxes: {
-    title: 'Sandboxes',
+    title: 'Agents',
     intro:
-      "Secure environments for agents and tools. Each reaches only what it's allowed to.",
+      "Each runs in a sandbox of its own and reaches only what it's allowed to.",
   },
   providers: {
-    title: 'Providers',
-    intro: 'The credentials sandboxes use to reach models and services.',
+    title: 'Connections',
+    intro:
+      'The sign-ins agents use to reach models and services. The command line calls them providers.',
   },
   profiles: {
-    title: 'Provider profiles',
+    title: 'Connection types',
     intro:
-      "What a provider is made from: the keys its credential holds, the hosts it may reach and the programs allowed to use it. This workspace's own, and the platform's.",
+      "What a connection is made from: the keys its sign-in holds, the sites it may reach and the programs allowed to use it. This workspace's own, and the shared ones. The command line calls them provider profiles.",
   },
   templates: {
     title: 'Templates',
     intro:
-      'Reusable sandbox setups: an image, a command, an environment and resources.',
+      'Reusable setups for agents: an image, a command, an environment and resources.',
   },
   members: {
-    title: 'Members',
+    title: 'People',
     intro: 'Who can use this workspace, and in which role.',
   },
 };

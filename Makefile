@@ -2,7 +2,7 @@ IMAGE_NAME ?= console
 TAG ?= latest
 PLATFORMS ?= linux/amd64,linux/arm64
 
-.PHONY: help setup gateway dev dev-full dev-mock dev-mock-empty dev-backend dev-frontend dev-proxy dev-logs dev-down dev-reset build build-frontend build-backend test lint lint-go typecheck format format-check clean buildx
+.PHONY: help setup gateway dev dev-full dev-mock dev-mock-empty dev-backend dev-frontend dev-proxy dev-logs dev-down dev-reset build build-frontend build-backend test lint lint-go typecheck format format-check clean buildx mac
 
 help: ## List the targets
 	@awk -F ':.*## ' '/^[a-zA-Z0-9_-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -66,6 +66,9 @@ dev-reset: ## Stop it and delete its data and its sandboxes' containers
 
 build: ## Build the container image (BFF + static frontend)
 	docker build -t console:latest -f deploy/Dockerfile .
+
+mac: ## Build the Mac app into mac/build/
+	mac/build.sh
 
 buildx:
 	docker buildx build \

@@ -5,6 +5,7 @@ import { initReactI18next } from 'react-i18next';
 import { catalogs } from './catalogs';
 
 const NAMESPACES = [
+  'agents',
   'common',
   'auth',
   'workspaces',
@@ -47,4 +48,10 @@ export function ensureI18n(): void {
   }
 
   void i18n.use(initReactI18next).init(defaultI18nOptions);
+}
+
+// A text for code that is not a component, as `namespace:key`.
+export function textOf(key: string, values?: Record<string, string>): string {
+  ensureI18n();
+  return i18n.t(key, values);
 }

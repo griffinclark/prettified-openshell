@@ -20,7 +20,9 @@ Browser ──HTTP──► BFF ──gRPC, mutual TLS──► OpenShell gatewa
 
 **Frontend** (`frontend/`). React, TypeScript and PatternFly 6. `src/app/` is the shell: routes, layout and session. A page under `src/pages/` takes what it shows as props and loads its data through the hooks in `src/api/`, and every request goes through `src/api/client.ts`.
 
-**BFF** (`backend/`). A Go HTTP server that serves the REST API under `/api/v1` and the built UI. Routes are declared in `pkg/server/app.go`, with one handler struct per resource in `pkg/handlers/`. Handlers call the interfaces in `pkg/services/`, and `pkg/models/` converts between the SDK's types and the JSON the UI reads. The BFF keeps no state.
+**BFF** (`backend/`). A Go HTTP server that serves the REST API under `/api/v1` and the built UI. Routes are declared in `pkg/server/app.go`, with one handler struct per resource in `pkg/handlers/`. Handlers call the interfaces in `pkg/services/`, and `pkg/models/` converts between the SDK's types and the JSON the UI reads. The BFF stores nothing; with sign-in off, `pkg/live/` keeps the present state of the sandboxes in memory.
+
+**Mac app** (`mac/`). A window around the same UI, for one person's machine. It starts the BFF as a child process, shows its pages, and turns the requests that wait into notifications. ([ADR 0006](adrs/0006-local-app.md))
 
 **SDK.** The BFF reaches the gateway through the OpenShell Go SDK, `github.com/ai-openshell/sdk-go`, which `backend/go.mod` requires at the tag of the OpenShell release the branch is built on (sdk-go `vX.Y.Z` is the SDK for OpenShell `vX.Y.Z`). Until OpenShell 0.1.8 the SDK was the `sdk/go` directory of the core repository, `github.com/NVIDIA/OpenShell/sdk/go`; the Follow upstream bump moves a branch off that path.
 
@@ -32,7 +34,7 @@ The directory layout is in [development.md](development.md#layout).
 - **The BFF translates nothing.** Request and response bodies mirror the gateway's messages. When the gateway expects a value in a particular form, the UI sends it that way. ([ADR 0003, decision 3](adrs/0003-gateway-api-openshell-sdk.md))
 - **Authentication is relayed.** The auth proxy (oauth2-proxy, which the Helm chart runs as a sidecar) signs the user in and forwards the access token. The BFF passes it to the gateway and neither validates it nor authorizes; the gateway does both. ([ADR 0002](adrs/0002-auth-relay-only-bff.md), [authentication.md](authentication.md))
 - **Secrets never reach the browser.** The BFF returns the names of a provider's credentials and never a value. ([ADR 0003, decision 5](adrs/0003-gateway-api-openshell-sdk.md))
-- **State is polled, and the terminal is the one WebSocket.** Lists, status and logs are fetched on an interval. The terminal relays the gateway's interactive exec stream. ([ADR 0003, decision 6](adrs/0003-gateway-api-openshell-sdk.md))
+- **State is polled, and the terminal is the one WebSocket to a sandbox.** Lists, status and logs are fetched on an interval. With sign-in off, a stream of events says when to read again. The terminal relays the gateway's interactive exec stream. ([ADR 0003, decision 6](adrs/0003-gateway-api-openshell-sdk.md))
 - **The SDK comes first.** The exception is three direct gRPC calls in `backend/pkg/clients`, each for a named gap in the SDK: `rawexec.go` (a command with stdin and no terminal, for binary-safe upload), `rawprovider.go` with `rawprovider_allworkspaces.go` (the names of the credentials a provider holds) and `rawprofile.go` (a provider profile's endpoints in full). ([ADR 0003, decision 4](adrs/0003-gateway-api-openshell-sdk.md))
 
 ## Roles

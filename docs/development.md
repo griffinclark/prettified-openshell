@@ -46,6 +46,7 @@ Open `http://localhost:4180`, not the port 3000 the dev server prints. The comma
 | `make lint` | ESLint, the Prettier check and golangci-lint |
 | `make typecheck`, `make format` | `tsc --noEmit`; Prettier, writing the files |
 | `make build` | The container image, with `docker build` |
+| `make mac` | [The Mac app](#the-mac-app), into `mac/build/` |
 | `make compat` | [The compat suite](#the-compat-suite) |
 | `make starters` | [The agent starter check](agent-starters.md#how-a-starter-is-checked), against the gateway `make gateway` started |
 | `make helm-lint`, `helm-test`, `helm-docs` | [The Helm chart](#the-helm-chart) |
@@ -73,6 +74,15 @@ A unit test with a stand-in for the SDK cannot see a gateway that reads a reques
 
 `make starters` runs each agent starter end to end against the gateway `make gateway` started: its profile, provider and template, a sandbox, and one prompt against a stand-in model. Run it when you change a starter ([Agent starters](agent-starters.md#how-a-starter-is-checked)).
 
+## The Mac app
+
+`make mac` builds `mac/build/Better OpenShell.app` for this Mac. It needs macOS 13 or newer, Xcode's command line tools, Go and Node. `mac/build.sh` signs it with your Apple Development certificate if you have one, else for this Mac only.
+
+- Quit the app before you build it again.
+- `cd mac && swift test` runs its tests. The rules about what an alert says are in `backend/pkg/live/` and tested there.
+- To try a change beside the app you use, build a second one with permissions of its own: `BUNDLE_ID=example.better-openshell-ui.test OUT="$PWD/mac/build/test" mac/build.sh`. Keep it out of `/tmp`: macOS refuses alerts to an app there.
+- What it does about alerts is in the system's log: `log stream --level info --predicate 'category == "alerts"'`.
+
 ## Building the image
 
 ```sh
@@ -96,6 +106,7 @@ A gateway with a private CA or a client certificate also needs the files mounted
 ```
 frontend/            React, TypeScript, PatternFly 6
   src/app/           shell: App.tsx, routes (AuthenticatedRoutes.tsx, AppRoutes.tsx), layout, session
+  src/frame/         the agents, their requests, the shells and their stylesheet (ADR 0006)
   src/pages/         one file per page
   src/components/    shared components
   src/api/           REST client (client.ts), React Query hooks, queryKeys.ts
@@ -113,7 +124,11 @@ backend/             Go BFF
   pkg/clients/       per-request token forwarding and the three direct gRPC calls
   pkg/auth/          takes the bearer from the request
   pkg/apiutils/      shared HTTP helpers
+  pkg/live/          follows the gateway: the stream of events and the alerts (ADR 0006)
+  pkg/desktop/       what the Mac app needs of its server: the window's session, the pipe, the CLI's gateways
+  pkg/reconnect/     how soon a lost gateway is tried again
   test/compat/       the compat suite
+mac/                 the Mac app: Swift sources, tests, build.sh
 deploy/              Dockerfile, Helm chart (helm/), Keycloak realm (keycloak/), local stack (dev/), compat stack and gateway pins (ci/)
 scripts/             release and CI tooling, dev-env.sh (the local stack)
 images/              a sandbox image (claude-code/)
