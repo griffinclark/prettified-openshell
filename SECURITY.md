@@ -2,9 +2,9 @@
 
 ## Reporting a vulnerability
 
-If you discover a security vulnerability in Better OpenShell UI, please report it responsibly. **Do not open a public GitHub issue.**
+If you discover a security vulnerability in Prettified Shell, please report it responsibly. **Do not open a public GitHub issue.**
 
-Use the [private reporting form](https://github.com/griffinclark/better-openshell-ui/security/advisories/new) and include:
+Use the [private reporting form](https://github.com/griffinclark/prettified-shell/security/advisories/new) and include:
 
 - Description of the vulnerability
 - Steps to reproduce
@@ -15,7 +15,7 @@ The maintainer will work with you to understand and address the issue before any
 
 ## Scope
 
-This policy covers the Better OpenShell UI codebase:
+This policy covers the Prettified Shell codebase:
 
 - **Go BFF** (`backend/`) — REST handlers, auth middleware, gRPC client
 - **React frontend** (`frontend/`) — UI components and API hooks

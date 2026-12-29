@@ -1,4 +1,4 @@
-# Better OpenShell UI
+# Prettified Shell
 
 A Mac app and web console for running and supervising AI agents in [OpenShell](https://github.com/ai-openshell/openshell) sandboxes.
 
